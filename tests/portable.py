@@ -11,7 +11,7 @@ with ZipFile(root/(name+'.zip')) as archive:
  assert archive.testzip() is None
  for entry in archive.namelist():
   assert archive.read(entry)==(root/entry.split('/',1)[1]).read_bytes(),entry
- for item in ['index.html','TEAM.cmd','mesh.js','survey.js','routes.js','server.py','README.md','assets/tape0.mp3']:
+ for item in ['index.html','TEAM.cmd','mesh.js','survey.js','guide.js','routes.js','server.py','README.md','assets/tape0.mp3']:
   assert name+'/'+item in archive.namelist()
 errors=[]
 with sync_playwright() as pw:
@@ -81,7 +81,7 @@ with sync_playwright() as pw:
   m.locator('#lookup').fill('210000');tap('locate:0')
   assert m.evaluate('aim===0&&frame().level===3')
   tap('city:0')
-  assert m.locator('[data-do="doc:ticket"]').is_visible()
+  assert m.locator('dialog[open] [data-do="doc:ticket"]').is_visible()
   assert m.evaluate("document.body.scrollWidth<=innerWidth")
   b.close()
 assert not errors,errors

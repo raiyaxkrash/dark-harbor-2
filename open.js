@@ -11,13 +11,13 @@ function migrate(data,n){
  return data
 }
 function settings(){
- return '<section class="settings"><div class="overline">'+c.level+' дело　·　'+c.time+'</div><p>Первый адрес — <b>'+placeBy(0).name+'</b>, '+placeBy(0).address+'.</p>'+(!s.started?'<div class="levels">'+[3,2,1,0].map((k,i)=>btn('rank:'+i,k===0?'Без помощи':k+' наводк'+(k===1?'а':'и'),s.rank===i?'selected':'')).join('')+'</div>'+btn('timed',icon(s.timed?'check':'time',16)+(s.timed?'Отключить таймер · идёт даже вне игры':'Включить таймер')+' · '+minutes()+' мин','textbtn'):('Наводки '+s.hints+'/'+allowance()+(s.timed?'　·　'+remaining():'')))+'</section>'
+ return '<section class="settings"><div class="overline">'+c.level+' дело　·　'+c.time+'</div><p>Первый адрес — <b>'+placeBy(0).name+'</b>, '+placeBy(0).address+'. Откройте «Ход дела» на карте, чтобы увидеть следующий шаг и найденные адреса.</p>'+(!s.started?'<div class="levels">'+[3,2,1,0].map((k,i)=>btn('rank:'+i,k===0?'Без наводок':k+' наводк'+(k===1?'а':'и'),s.rank===i?'selected':'')).join('')+'</div>'+btn('timed',icon(s.timed?'check':'time',16)+(s.timed?'Отключить таймер · идёт даже вне игры':'Включить таймер')+' · '+minutes()+' мин','textbtn'):('Наводки '+s.hints+'/'+allowance()+(s.timed?'　·　'+remaining():'')))+'</section>'
 }
 function help(){openModal(heading('Памятка бюро','Как расследовать')+'<div class="steps">'+[
- ['map','Начните с места происшествия','В сводке есть первый адрес. На карте нажмите название района, затем здание. Колесо и щипок меняют масштаб. Перетащите карту пальцем или мышью. Правая кнопка меняет угол. «Аа» скрывает подписи. Нажмите на прицел в справочнике, чтобы увидеть фасад и вход.'],
+ ['map','Начните с места происшествия','Нажмите «Выехать» на карте. Если запутались, откройте «Ход дела». Там есть цель, известные адреса и следующий шаг. Для самостоятельного поиска нажмите название района, затем здание. Колесо и щипок меняют масштаб. Перетащите карту пальцем или мышью. Правая кнопка меняет угол. «Аа» скрывает подписи. Нажмите на прицел в справочнике, чтобы увидеть фасад и вход.'],
  ['search','Ищите по городу','Введите в поиск часть адреса, фамилию, название или номер телефона. Значок прицела покажет дом на карте. Звезда сохраняет адрес в записной книжке.'],
- ['person','Проверяйте слова','Читайте обороты и записи в документах. Вопросы о прошлом и деньгах открывают новые темы. Покажите бумагу или чужие показания. Если человек замкнулся, дайте ему время и смените тон.'],
- ['link','Собирайте версии','Через журнал откройте «Версии». Отметьте документы, людей и показания. Дайте версии название и проверьте её. Можно начать с нитей на доске и перенести всю цепочку в версию.'],
+ ['person','Проверяйте слова','В документе нажмите «Зацепки на обороте», затем «Найти». Справочник покажет адрес и кнопку выезда. Вопросы о прошлом и деньгах открывают новые темы. Покажите бумагу или чужие показания. Если человек замкнулся, дайте ему время и смените тон.'],
+ ['link','Собирайте версии','Через журнал откройте «Версии». Выберите два документа или показания об одном событии и нажмите «Проверить». Имя версии нужно только для ваших заметок. Можно начать с нитей на доске и перенести всю цепочку в версию.'],
  ['flag','Сдайте отчёт','К каждому ответу приложите проверенный вывод. Слабое обоснование вернут на доработку. Время и наводки выбираются отдельно от сюжета.'],
  ['team','Играйте с друзьями','Для общей комнаты запустите TEAM.cmd и выберите «Команда». Улики, протоколы, доска и версии общие.']
  ].map(([i,t,x])=>'<div>'+icon(i)+'<div><b>'+t+'</b><p>'+x+'</p></div></div>').join('')+'</div>'+btn('close','К работе','primary wide')+(location.hostname.endsWith('.github.io')?'<a class="secondary wide" href="https://raiyaxkrash.github.io/dark-harbor/" target="_blank" rel="noopener">Открыть «Тёмную гавань I»</a>':''))}
@@ -28,32 +28,35 @@ function showMap(){
  let old=document.querySelector('.places')?.scrollTop||0;
  let ids=[...new Set([placeBy(0).id,...s.marks,...s.seen.slice().reverse().map(i=>placeBy(i).id),...s.city.slice(-10).reverse()])];
  app.innerHTML='<main class="game"><header class="gamehead"><div class="row">'+ib('home','back','К списку дел')+'<button class="case-title" data-do="brief"><small>Дело № '+number(current)+' · '+c.level+'</small><strong>'+c.title+'</strong></button></div><div class="row">'+btn('team',icon('team')+'<span>'+(room?'В сети · '+online:'Команда')+'</span>','team secondary','aria-label="Команда"')+toolsBar()+'</div></header>'+
- '<div class="desk"><aside><div class="asidehead"><div class="sectiontitle"><h2>Северинск</h2>'+btn('brief',icon('doc',17)+'Сводка','textbtn')+'</div><div class="stats">'+icon('pin',16)+'Мои адреса　·　'+ids.length+'</div></div><div class="places">'+ids.map(id=>btn('city:'+id,icon(s.marks.includes(id)?'flag':'pin',17)+'<span>'+city[id].name+'<small>'+city[id].address+'</small></span>','spot route')).join('')+(!s.seen.length?'<div class="quiet">Дальнейший маршрут зависит от вас. Ищите в справочнике имена, телефоны и адреса из документов.</div>':'')+'</div>'+trailButton()+'</aside>'+
- '<div class="viewport">'+atmosphere()+'<canvas class="plan" aria-label="Интерактивная карта Северинска"></canvas><div class="atlas-group">'+btn('atlas',icon('search',17)+'Поиск по городу','atlas-btn')+btn('areas',icon('map',17)+'Районы','atlas-btn')+btn('side',icon('folder',17)+'<span>Поручение</span>','atlas-btn')+'</div><div class="zooms">'+ib('zoomin','plus','Приблизить')+ib('zoomout','minus','Отдалить')+ib('center','reset','Вся карта')+'</div>'+viewControls()+btn('locations',icon('list')+'Адреса','mobile-list secondary')+'<span class="map-stage"></span><button class="focus-address" hidden></button><div class="geoTip" hidden></div></div></div><nav>'+
+ '<div class="guide-strip"></div><div class="desk"><aside><div class="guide-panel"></div><div class="asidehead"><div class="stats">'+icon('pin',16)+'Мои адреса · '+ids.length+'</div></div><div class="places">'+ids.map(id=>btn('city:'+id,icon(s.marks.includes(id)?'flag':'pin',17)+'<span>'+city[id].name+'<small>'+city[id].address+'</small></span>','spot route')).join('')+'</div><div class="optional-task"><small>Дополнительно</small>'+trailButton()+'</div></aside>'+
+ '<div class="viewport">'+atmosphere()+'<canvas class="plan" aria-label="Интерактивная карта Северинска"></canvas><div class="atlas-group">'+btn('atlas',icon('search',17)+'Поиск по городу','atlas-btn')+btn('areas',icon('map',17)+'Районы','atlas-btn')+btn('side',icon('folder',17)+'<span>Доп. поручение</span>','atlas-btn')+'</div><div class="zooms">'+ib('zoomin','plus','Приблизить')+ib('zoomout','minus','Отдалить')+ib('center','reset','Вся карта')+'</div>'+viewControls()+btn('locations',icon('list')+'Адреса','mobile-list secondary')+'<span class="map-stage"></span><button class="focus-address" hidden></button><div class="geoTip" hidden></div></div></div><nav>'+
  [['office','folder','Кабинет'],['journal','doc','Журнал'],['threads','link','Доска'],['notes','note','Блокнот'],['hint','bulb','Помощь']].map(([a,i,t])=>btn(a,icon(i,20)+'<span>'+t+'</span>','navbtn','aria-label="'+t+'"')).join('')+'<div class="grow"></div>'+btn(s.solved?'end':'verdict',icon('flag')+(s.solved?'Разбор':'Отчёт'),'primary')+'</nav></main>';
- document.querySelector('.places').scrollTop=old;mapInput();plot()
+ document.querySelector('.places').scrollTop=old;refreshGuide();mapInput();plot()
 }
-function placesList(){openModal(heading('Полевые записи','Мои адреса')+trailButton()+document.querySelector('.places').outerHTML)}
+function placesList(){openModal(heading('Полевые записи','Мои адреса')+planButton()+document.querySelector('.places').outerHTML+trailButton())}
 function resizeBoard(){if(mode==='map')plot()}
 
 window.addEventListener('resize',resizeBoard);
 function areas(){openModal(heading('Выберите район','Северинск')+'<div class="wards">'+districtOrder.map(i=>btn('district:'+i,'<b>'+pad(i+1)+'</b><span>'+districts[i]+'<small>'+namesOfStreets[i]+' · 64 дома</small></span>','entry')).join('')+'</div>','archive')}
 function searchCity(){
  const words=cityQuery.trim().toLowerCase().replaceAll('ё','е').replace(/[,№.]/g,' ').replace(/(\d{2})[- ](\d{2})[- ](\d{2})/g,'$1$2$3').split(/\s+/);
- const matches=city.filter(o=>(cityDistrict<0||o.district===cityDistrict)&&words.every(w=>o.indexText.includes(w))).sort((a,b)=>{let x=cityQuery.trim().toLowerCase();return Number(b.address.toLowerCase()===x||b.name.toLowerCase()===x)-Number(a.address.toLowerCase()===x||a.name.toLowerCase()===x)});
- const list=dlg.querySelector('#directory');if(!list)return;list.innerHTML='';let end=0;
+ const query=words.filter(Boolean).join(' ');
+ const pool=cityDistrict<0?city:city.filter(o=>o.district===cityDistrict);
+ const exact=pool.filter(o=>o.phone===query||o.address.toLowerCase().replaceAll('ё','е').replace(',','')===query);
+ const matches=exact.length?exact:pool.filter(o=>words.every(w=>o.indexText.includes(w))).sort((a,b)=>Number(b.name.toLowerCase()===query)-Number(a.name.toLowerCase()===query));
+ const list=dlg.querySelector('#directory');if(!list)return;list.innerHTML='';list.scrollTop=0;let end=0;
  function load(){
  let slice=matches.slice(end,end+45);end+=slice.length;
  list.insertAdjacentHTML('beforeend',slice.map(o=>'<div class="listing">'+btn('city:'+o.id,'<span>'+o.name+'<small>'+o.address+' · '+o.phone+'<br>'+o.roster.map(w=>w.name).join(' · ')+'</small></span>','entry')+ib('locate:'+o.id,'map','Показать на карте')+'</div>').join(''))
  }
  load();list.onscroll=()=>{if(list.scrollTop+list.clientHeight>list.scrollHeight-200&&end<matches.length)load()};
- dlg.querySelector('#howmany').textContent='Найдено '+matches.length+' из '+city.length;
+ dlg.querySelector('#howmany').textContent='Найдено '+matches.length+' · нажмите адрес для выезда';
  if(!matches.length)list.innerHTML='<p>Совпадений нет. Попробуйте фамилию или часть названия.</p>'
 }
 function atlas(reset=false,query=''){
  if(reset){cityQuery=query;cityDistrict=-1}
  openModal(heading('Адресно-телефонное бюро','Справочник Северинска')+'<div class="atlas-controls"><input type="search" id="lookup" autocomplete="off" placeholder="Фамилия, адрес, организация, телефон" value="'+esc(cityQuery)+'" aria-label="Поиск"><select id="district" aria-label="Район"><option value="-1">Все районы</option>'+districts.map((d,i)=>'<option value="'+i+'" '+(cityDistrict===i?'selected':'')+'>'+d+'</option>').join('')+'</select></div><div class="officebar"><small id="howmany"></small>'+btn('areas','К районам','textbtn')+btn('mail','Письма','textbtn')+btn('trail','Скрытый след','textbtn')+'</div><div id="directory"></div>','archive directory');
- const input=dlg.querySelector('#lookup');input.oninput=e=>{cityQuery=e.target.value;searchCity()};dlg.querySelector('#district').onchange=e=>{cityDistrict=Number(e.target.value);searchCity()};searchCity();input.focus()
+ const input=dlg.querySelector('#lookup');input.oninput=e=>{cityQuery=e.target.value;searchCity()};dlg.querySelector('#district').onchange=e=>{cityDistrict=Number(e.target.value);searchCity()};searchCity();if(!query)input.focus()
 }
 function addressDetails(o){
  return '<p>'+o.text+'</p>'+opening(o)+'<div class="overline">'+o.use+' · '+o.building+'</div>'+btn('local:'+o.id,icon('person',19)+'<span>'+o.resident.name+'<small>'+o.resident.role+' · о районе и соседях</small></span>','entry')+'<div class="officebar">'+btn('locate:'+o.id,'На карте','textbtn')+btn('mark:'+o.id,s.marks.includes(o.id)?'Снять отметку':'Запомнить адрес','textbtn')+btn('dialhouse:'+o.id,'Позвонить','textbtn')+'</div>'
@@ -66,12 +69,17 @@ function local(id,q=0){
 function visit(i){
  const p=c.places[i],o=p.site;place=i;if(aim!==o.id)focusLot(o.id);
  if(!s.seen.includes(i)){s.seen.push(i);travel(o.id);save();showMap()}
- openModal(panorama(o.district)+'<div class="pad">'+heading(districts[o.district]+' · '+o.address,p[0])+'<p>'+p[3]+'</p>'+opening(o)+roomButton(i)+'<div class="overline">Материалы на месте</div>'+p[4].map(d=>btn('doc:'+d[0],icon(s.read.includes(d[0])?'check':d[4]?'lock':'search',18)+'<span>'+d[1]+'<small>'+d[2]+'</small></span>'+icon('arrow',15),'entry')).join('')+
- p.actors.map(k=>personButton(k)).join('')+'<details><summary>Об адресе и соседях</summary>'+addressDetails(o)+'</details><div class="row bottom">'+btn('atlas','Справочник','secondary grow')+btn('close','К карте','secondary grow')+'</div></div>','brief')
+ openModal(panorama(o.district)+'<div class="pad">'+heading(districts[o.district]+' · '+o.address,p[0])+'<p>'+p[3]+'</p>'+opening(o)+planButton()+
+ (p[4].length?'<div class="overline">Документы · прочитано '+p[4].filter(d=>s.read.includes(d[0])).length+' из '+p[4].length+'</div>'+p[4].map(d=>{
+ const read=s.read.includes(d[0]);
+ return btn('doc:'+d[0],icon(read?'check':d[4]?'lock':'doc',18)+'<span>'+d[1]+'<small>'+(read?'В журнале':d[4]?'Нужен код':'Прочитать')+' · '+d[2]+'</small></span>'+icon('arrow',15),'entry'+(read?'':' fresh-paper'))
+ }).join(''):'')+
+ (p.actors.length?'<div class="overline">Кого можно опросить</div>'+p.actors.map(k=>personButton(k)).join(''):'')+
+ (i<4?'<div class="overline">Дополнительно · поиск негатива</div>'+roomButton(i):'')+'<details><summary>Об адресе и соседях</summary>'+addressDetails(o)+'</details><div class="row bottom">'+btn('atlas','Справочник','secondary grow')+btn('close','К карте','secondary grow')+'</div></div>','brief')
 }
 function routeNote(i,id){
  const lines=c.places[i].leads[id];if(!lines?.length)return '';
- return '<details class="backpage" open><summary>Пометки на обороте</summary>'+lines.map(x=>'<p>'+esc(x)+'</p>').join('')+'</details>'
+ return '<details class="backpage" open><summary>Пометки на обороте</summary>'+lines.map((x,n)=>'<p>'+esc(x)+'</p>'+leadLink(id,n,c.places[i].leadRefs[id][n])).join('')+'</details>'
 }
 function exhibitArt(d,i){
  let t=(d[1]+' '+d[2]).toLowerCase();
@@ -82,7 +90,7 @@ function exhibitArt(d,i){
 }
 
 const actorPic=w=>w.face===null?'<span class="monogram">'+w.name.split(' ').map(t=>t[0]).join('').slice(0,2)+'</span>':portrait(w.face);
-function personButton(k){let w=c.people[k];return btn('meet:'+k,actorPic(w)+'<span>'+w.name+'<small>'+w.role+'</small></span>'+icon('arrow',16),'entry')}
+function personButton(k){let w=c.people[k];return btn('meet:'+k,actorPic(w)+'<span>'+w.name+'<small>'+w.role+(s.logs.some(t=>/^t(\d+)/.exec(t)?.[1]===String(k))?' · опросить снова':' · задать вопросы')+'</small></span>'+icon('arrow',16),'entry')}
 function phone(){
  openModal(heading('Телефонное бюро','Набрать номер')+'<div class="present"><input id="dial" type="tel" placeholder="Шесть цифр" maxlength="12">'+btn('dial','Вызов','primary')+'</div>'+btn('atlas','Поиск по фамилии и номеру','secondary wide')+'<div class="overline">Знакомые контакты</div>'+c.people.map((w,k)=>met(k)?btn('direct:'+k,w.name+' · '+w.home.phone,'entry'):'').join('')+backDesk());
  dlg.querySelector('input').onkeydown=e=>{if(e.key==='Enter')ring(e.target.value)}
@@ -138,7 +146,7 @@ function talk(k,j=-1,fromJournal=false,msg=''){
  openModal('<div class="witness">'+actorPic(w)+'<div><div class="eyebrow">'+w.role+'</div><h2 id="modal-title">'+w.name+'</h2><small>'+w.home.address+' · '+voiceTypes[w.style]+' стиль</small></div></div>'+
  '<div class="trust">Доверие　'+'◆'.repeat(faceTrust(k))+'◇'.repeat(5-faceTrust(k))+'</div><div class="tones">'+tones.map((t,i)=>btn('tone:'+k+':'+i,t,s.tone[k]===i?'selected':'')).join('')+'</div>'+
  (msg?'<p class="task">'+msg+'</p>':'')+(reply&&ok?'<div class="quote"><b>'+reply[0]+'</b><p>«'+(j==='a'?pickFirst[w.style]+' ':'')+reply[1]+'»</p></div>':'')+
- (!ok?'<p>«С меня хватит. Оставьте меня в покое».</p>'+btn('calm:'+k,'Сделать перерыв и извиниться · 30 мин','secondary wide'):Object.entries(qs).map(([q,[label,t,lock]])=>{
+ interviewGuide(k,j,ok)+(!ok?'<p>«С меня хватит. Оставьте меня в покое».</p>'+btn('calm:'+k,'Сделать перерыв и извиниться · 30 мин','secondary wide'):Object.entries(qs).map(([q,[label,t,lock]])=>{
  let closed=lock&&!s.logs.includes('u'+k+'_'+q)&&!seen(q);
  if(q==='b'&&!seen('a')||q==='o1'&&!seen('o0')||q==='r'&&(!seen('b')||faceTrust(k)<3&&!seen('r'))||q==='h'&&(!seen('c')||!seen('a')))return '';
  return btn('question:'+k+':'+q,icon(closed?'lock':seen(q)?'check':'person',16)+(closed?'Предъявите подтверждение · '+(q==='c'?'проверка показаний':'основной эпизод'):label),'entry question',closed?'disabled':'')
@@ -198,19 +206,19 @@ function evidenceSummary(n){
  return '<details><summary>Основания вывода</summary>'+proof.map(id=>{const t=found.find(r=>r.id===id);return t?'<p><b>'+esc(t.title)+'</b><br>'+esc(t.text)+'</p>':''}).join('')+'</details>'
 }
 function journal(){
- openModal(heading('Полевые записи · '+number(current),'Журнал')+'<div class="officebar">'+[['deduce','Версии'],['threads','Доска'],['persons','Лица'],['inventory','Опись'],['lab','Экспертиза'],['order','Реконструкция']].map(([id,t])=>btn(id,t,'textbtn')).join('')+'</div><div class="tabs">'+[['docs','Улики',s.read.length],['talk','Речи',s.logs.filter(testimony).length],['links','Выводы',s.links.length],['time','Время','']].map(([k,t,n])=>btn('tab:'+k,t+' '+n,tab===k?'active':'')).join('')+'</div>'+
- (tab==='time'?timeline():tab==='links'?btn('deduce','Проверить версию','primary wide')+s.links.map(n=>c.facts[n]?'<div class="quote"><b>'+c.facts[n].name+'</b><p>'+c.facts[n].body+'</p>'+evidenceSummary(n)+'</div>':'').join(''):records().filter(t=>tab==='docs'?t.who==null:t.who!=null).map(t=>t.who==null?btn('view:'+t.id,icon('doc',17)+t.title,'entry'):'<div class="quote"><b>'+esc(t.title)+'</b><p>'+esc(t.text)+'</p>'+btn('meet:'+t.who,'Спросить ещё','textbtn')+'</div>').join('')||'<p>Пока нет записей. Изучите материалы на месте.</p>'),'journal')
+ openModal(heading('Полевые записи · '+number(current),'Журнал')+'<div class="officebar">'+planButton()+[['deduce','Версии'],['threads','Доска'],['persons','Лица'],['inventory','Опись'],['lab','Экспертиза'],['order','Реконструкция']].map(([id,t])=>btn(id,t,'textbtn')).join('')+'</div><div class="tabs">'+[['docs','Улики',s.read.length],['talk','Показания',s.logs.filter(testimony).length],['links','Выводы',s.links.length],['time','Время','']].map(([k,t,n])=>btn('tab:'+k,t+' '+n,tab===k?'active':'')).join('')+'</div>'+
+ (tab==='time'?timeline():tab==='links'?btn('deduce','Проверить версию','primary wide')+s.links.map(n=>c.facts[n]?'<div class="quote"><b>'+c.facts[n].name+'</b><p>'+c.facts[n].body+'</p>'+evidenceSummary(n)+'</div>':'').join(''):records().filter(t=>tab==='docs'?t.who==null:t.who!=null).map(t=>t.who==null?btn('view:'+t.id,icon('doc',17)+t.title,'entry'):'<div class="quote"><b>'+esc(t.title)+'</b><p>'+esc(t.text)+'</p>'+spokenRefs(t).map((r,n)=>leadLink(t.id,n,r)).join('')+btn('meet:'+t.who,'Спросить ещё','textbtn')+'</div>').join('')||'<p>Пока нет записей. Изучите материалы на месте.</p>'),'journal')
 }
 let hypothesis='',kind=0,pile=[];
 const kinds=['Версия','Алиби','Противоречие','Мотив','Опровержение'];
 function deduce(fromPin=false){
- if(fromPin&&pinStart){
- let q=[pinStart];for(let id of q){for(let [k,obj] of Object.entries(s.wire)){if(k.startsWith('line:')&&obj.v&&k.split(':').includes(id))for(let v of k.split(':').slice(1))if(!q.includes(v))q.push(v)}}
+ if(fromPin&&(pinStart||lastThread)){
+ let q=[pinStart||lastThread];for(let id of q){for(let [k,obj] of Object.entries(s.wire)){if(k.startsWith('line:')&&obj.v&&k.split(':').includes(id))for(let v of k.split(':').slice(1))if(!q.includes(v))q.push(v)}}
  pile=q
  }
- const cards=cardSet();pile=pile.filter(id=>cards.some(a=>a[0]===id));
- openModal(heading('Анализ материалов','Версии и противоречия')+'<div class="present"><input id="idea" maxlength="160" placeholder="Ваша версия" value="'+esc(hypothesis)+'"><select id="ideaKind">'+kinds.map((k,i)=>'<option '+(kind===i?'selected':'')+' value="'+i+'">'+k+'</option>').join('')+'</select></div><div class="officebar">'+btn('checkIdea','Проверить · '+pile.length,'primary',pile.length<2?'disabled':'')+btn('keepIdea','Сохранить','secondary')+btn('empty','Снять выбор','textbtn')+btn('threads','На доску','textbtn')+'</div><div id="deduced"></div><input id="findCard" type="search" aria-label="Найти карточку" placeholder="Имя, заголовок или фрагмент показаний"><div class="cardpool">'+cards.map(([id,img,label,role])=>btn('take:'+id,img+'<span>'+label+'<small>'+role+'</small></span>','entry '+(pile.includes(id)?'selected':''))).join('')+'</div><div class="overline">Рабочие гипотезы</div>'+s.notes.filter(n=>n.pack).map(n=>btn('hyp:'+n.id,esc(n.text),'entry')).join('')+btn('tab:links','К подтверждённым выводам','secondary wide'),'archive');
- const source=new Map(records().map(r=>['d'+r.id,r.text]));
+ const cards=cardSet().sort((a,b)=>Number(b[0].startsWith('d'))-Number(a[0].startsWith('d')));pile=pile.filter(id=>cards.some(a=>a[0]===id));
+ openModal(heading('Анализ материалов','Версии и противоречия')+'<div id="compareHelp"></div><div class="present"><input id="idea" maxlength="160" placeholder="Версия (необязательно)" value="'+esc(hypothesis)+'"><select id="ideaKind">'+kinds.map((k,i)=>'<option '+(kind===i?'selected':'')+' value="'+i+'">'+k+'</option>').join('')+'</select></div><div class="officebar">'+btn('checkIdea','Проверить','primary','disabled')+btn('keepIdea','Сохранить','secondary')+btn('empty','Снять выбор','textbtn')+btn('threads','На доску','textbtn')+planButton()+'</div><div id="deduced" role="status"></div><input id="findCard" type="search" aria-label="Найти карточку" placeholder="Имя, заголовок или фрагмент показаний"><div class="cardpool">'+cards.map(([id,img,label,role])=>btn('take:'+id,img+'<span>'+label+'<small>'+role+'</small></span>','entry '+(pile.includes(id)?'selected':''))).join('')+'</div><div class="overline">Рабочие гипотезы</div>'+s.notes.filter(n=>n.pack).map(n=>btn('hyp:'+n.id,esc(n.text),'entry')).join('')+btn('tab:links','К подтверждённым выводам','secondary wide'),'archive');
+ compareHelp();const source=new Map(records().map(r=>['d'+r.id,r.text]));
  const pool=dlg.querySelector('.cardpool'),input=dlg.querySelector('#findCard');
  input.oninput=()=>{let q=input.value.toLowerCase().replaceAll('ё','е');Array.from(pool.children).forEach((el,i)=>{el.style.display=(el.innerText+' '+cards[i][2]+' '+(source.get(cards[i][0])||'')).toLowerCase().replaceAll('ё','е').includes(q)?'':'none'})};
  dlg.querySelector('#idea').oninput=e=>hypothesis=e.target.value;dlg.querySelector('#ideaKind').onchange=e=>kind=+e.target.value
@@ -228,21 +236,21 @@ function checkIdea(){
  if(f.actor!=null&&pile.some(id=>id.startsWith('p'))&&!pile.includes('p'+f.actor)&&!pile.includes('p'+c.profiles.find(d=>d.whoId===f.actor)?.v))return;
  matches.push(i);if(!s.links.includes(i)){s.links.push(i);s.evidence[i]=combo}
  });
- save();dlg.querySelector('#deduced').innerHTML=matches.length?matches.map(i=>'<div class="quote"><b>'+c.facts[i].name+'</b><p>'+c.facts[i].body+'</p></div>').join(''):'<p class="task">Пока нет независимого подтверждения. Сопоставьте слова с записью из другого источника или сохраните рабочую версию.</p>'
+ save();refreshGuide();dlg.querySelector('#deduced').innerHTML=matches.length?'<div class="saved">Вывод в журнале · теперь его можно приложить к отчёту</div>'+matches.map(i=>'<div class="quote"><b>'+c.facts[i].name+'</b><p>'+c.facts[i].body+'</p></div>').join('')+planButton('Что дальше?')+btn('empty','Новое сравнение','textbtn'):'<p class="task">Пока нет независимого подтверждения. Сопоставьте слова с записью из другого источника или сохраните рабочую версию.</p>'+btn('empty','Выбрать другие материалы','textbtn')+planButton();dlg.querySelector('#deduced').scrollIntoView({block:'center'})
 }
 function verdict(){
  if(s.solved)return endCase();
- openModal(heading('Прокуратура Северинска','Итоговый отчёт')+'<p class="muted">Укажите ответ и обоснуйте его выводом из журнала. Материалы можно дослать. Версию о причастности проверьте отдельно от мотивов.</p><div class="officebar">'+btn('deduce','Проверить материалы','textbtn')+btn('order',s.chron?'Хронология ✓':'Восстановить хронологию','textbtn')+'</div>'+
+ openModal(heading('Прокуратура Северинска','Итоговый отчёт')+'<section id="report-count" aria-live="polite"></section><div class="officebar">'+planButton()+btn('deduce','Проверить материалы','textbtn')+btn('order',s.chron?'Хронология ✓':'Восстановить хронологию','textbtn')+'</div>'+
  reportField(-1,c.accusation,c.profiles.map(d=>met(d.whoId)?c.people[d.whoId].name+(flagged(d.whoId)?' · исключён':''):''))+
  '<details class="conclusions" open><summary>Обоснование обвинения</summary>'+c.issues.map((q,j)=>reportField(c.charges.length+1+j,q.q,q.options,true)).join('')+'</details>'+
  c.charges.map((q,i)=>reportField(i,q.q,q.options)).join('')+
  '<label class="field">Кому передать материалы?<select id="decision">'+['В архив бюро','Редакции газеты','Судье без раскрытия имён','На открытое слушание'].map((t,i)=>'<option value="'+i+'" '+(s.choice===i?'selected':'')+'>'+t+'</option>').join('')+'</select></label><p class="muted">Для полного раскрытия подтвердите каждый ответ и восстановите порядок событий. Для слушания дополнительно нужен скрытый след.</p><div id="result"></div>'+btn('submit','Передать отчёт','primary wide')+btn('close','Продолжить поиски','secondary wide'),'archive');
- dlg.querySelectorAll('[data-list]').forEach(el=>el.onchange=()=>{s[el.dataset.list][+el.dataset.pos]=el.value===''?null:+el.value;save()});dlg.querySelector('#decision').onchange=e=>{s.choice=+e.target.value;save()}
+ updateReport();dlg.querySelectorAll('[data-list]').forEach(el=>el.onchange=()=>{s[el.dataset.list][+el.dataset.pos]=el.value===''?null:+el.value;save();updateReport()});dlg.querySelector('#decision').onchange=e=>{s.choice=+e.target.value;save()}
 }
 function reportField(n,title,opts,part=false){
  let i=n<0?c.charges.length:n;
  const sel=(list,rows)=>'<select data-list="'+list+'" data-pos="'+i+'"><option value="">'+(list==='answers'?'Ответ':'Приложить вывод')+'</option>'+rows.filter(([,t])=>!!t).map(([k,t])=>'<option value="'+k+'" '+(s[list][i]===k?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select>';
- return '<div class="field reportrow"><b>'+(part?'':(n+2)+'. ')+title+'</b>'+sel('answers',opts.map((t,j)=>[j,t]))+sel('proof',s.links.filter(k=>c.facts[k]).map(k=>[k,c.facts[k].name]))+'</div>'
+ return '<div class="field reportrow"><b>'+(part?'':(n+2)+'. ')+title+'</b>'+sel('answers',opts.map((t,j)=>[j,t]))+sel('proof',s.links.filter(k=>c.facts[k]).map(k=>[k,c.facts[k].name]))+'<small class="report-preview"></small></div>'
 }
 function submit(){
  tick();if(s.failed||s.solved)return;
@@ -255,7 +263,7 @@ function submit(){
  if(!ok||!verified||missing.length||reasons.length||!s.chron){
  s.errors++;s.judgment=ok?'Неполное раскрытие':'Ошибочное обвинение';if(s.timed)s.deadline-=(ok?2:5)*60000;
  save();if(s.timed&&Date.now()>=s.deadline)return failure('Время истекло');
- openModal(heading('Заключение комиссии',s.judgment)+'<p>'+(ok?'Важная часть дела установлена. '+(reasons.length?'Проверьте обоснование — '+reasons.map(z=>z.q).join(', ')+'. ':'')+(!verified?'Докажите причастность выбранного лица и верните его в круг подозреваемых. ':'')+(missing.length?'Не обоснованы пункты '+missing.join(', ')+'. ':'')+(!s.chron?'Нужна реконструкция событий.':''):'Показания против выбранного лица не выдержали проверки. Комиссия отозвала обвинение, репутация бюро пострадала. Проверьте алиби.')+'</p>'+btn('verdict','К отчёту','primary wide')+btn('close','Продолжить расследование','secondary wide'));return
+ openModal(heading('Заключение комиссии',s.judgment)+'<p>'+(ok?'Важная часть дела установлена. '+(reasons.length?'Проверьте обоснование — '+reasons.map(z=>z.q).join(', ')+'. ':'')+(!verified?'Докажите причастность выбранного лица и верните его в круг подозреваемых. ':'')+(missing.length?'Не обоснованы пункты '+missing.join(', ')+'. ':'')+(!s.chron?'Нужна реконструкция событий.':''):'Показания против выбранного лица не выдержали проверки. Комиссия отозвала обвинение, репутация бюро пострадала. Проверьте алиби.')+'</p>'+btn('verdict','К отчёту','primary wide')+planButton('Как продолжить расследование?')+btn('close','На карту','secondary wide'));return
  }
  s.solved=true;s.judgment='Полное раскрытие';s.ending=s.choice===3&&!s.extra?0:s.choice;s.points=Math.max(1,6+s.links.length+s.lab.length+3*Number(s.extra)+Number(s.side===4)*2+[-1,-2,2,3][s.ending]-s.hints-s.errors-Math.floor(s.press/3));upgrade();save();showMap();endCase()
 }
@@ -277,7 +285,7 @@ document.addEventListener('click',e=>{
  case 'profile':dossier(k);break;
  case 'exclude':editWire('susclear'+k,!flagged(k));dossier(k);break;
  case 'deduce':deduce(dlg.classList.contains('threadDialog'));break;
- case 'take':{pile=pile.includes(b)?pile.filter(v=>v!==b):[...pile,b];target.classList.toggle('selected');const check=dlg.querySelector('[data-do="checkIdea"]');check.textContent='Проверить · '+pile.length;check.disabled=pile.length<2;break}
+ case 'take':{pile=pile.includes(b)?pile.filter(v=>v!==b):[...pile,b];target.classList.toggle('selected');dlg.querySelector('#deduced').textContent='';compareHelp();break}
  case 'empty':pile=[];deduce();break;
  case 'checkIdea':checkIdea();break;
  case 'keepIdea':saveIdea();break;

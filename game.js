@@ -87,7 +87,7 @@ function openModal(html,cls=''){
 }
 function closeModal(){pauseTape();if(dlg.open)dlg.close()}
 function heading(label,title){return '<div class="eyebrow"><i></i>'+label+'</div><h2 id="modal-title">'+title+'</h2>'}
-function selectCase(i){cam={x:centreX,z:centreZ,power:1};hover=-1;aim=-1;volume=Math.floor(i/3);current=i;c=cases[i];s=loadCase(i);tab='docs';chosen=[];zoom=1;scroll=[0,0];place=0;pinStart=null;planFocus=false;orbit=0;tilt=54}
+function selectCase(i){cam={x:centreX,z:centreZ,power:1};hover=-1;aim=-1;volume=Math.floor(i/3);current=i;c=cases[i];s=loadCase(i);tab='docs';chosen=[];zoom=1;scroll=[0,0];place=0;pinStart=lastThread=null;pile=[];hypothesis="";planFocus=false;orbit=0;tilt=54}
 function brief(){
  openModal('<div class="banner">'+cover(current)+'</div><div class="pad">'+heading('Дело № '+number(current)+' · '+c.genre,c.title)+'<div class="date">'+icon('time',17)+c.date+' 1996 года, '+c.hour+'</div><p>'+c.brief+'</p><p class="task">'+c.task+'</p><p class="muted">'+c.intro+'</p>'+settings()+'<div class="row">'+btn('start',(s.started?'К карте':'Начать расследование')+icon('arrow'),'primary grow')+(s.solved?btn('end','Разбор','secondary'):'')+(s.started&&!room?ib('restart','reset','Начать заново'):'')+'</div></div>','brief')
 }
@@ -97,19 +97,18 @@ let blockClick=false;
 function readDoc(k,fromJournal=false){
  let {d,i}=findDoc(k);place=i;let back=fromJournal?'journal':'place:'+i;
  if(!s.read.includes(k)&&d[4]){
- openModal(heading(c.places[i][0],d[1])+'<p>'+d[4][1]+'</p><form id="puzzle">'+puzzleBoard()+'<input aria-label="Ответ" name="code" autocomplete="off" maxlength="10" inputmode="'+(/^\d/.test(d[4][0])?'numeric':'text')+'" placeholder="····"><div id="puzzle-error" role="status"></div><button class="primary wide">Проверить '+icon('arrow')+'</button></form>'+(s.rank<2?'<details><summary>Подсказка к головоломке</summary><p>'+d[4][2]+'</p></details>':'')+btn(back,icon('back')+'К осмотру','textbtn'));
- const form=dlg.querySelector('form');form.elements.code.oninput=()=>changePuzzle('input');form.onsubmit=e=>{e.preventDefault();if(form.elements.code.value.replace(/[\s:]/g,'').toUpperCase()===d[4][0]){s.read.push(k);save();showMap();readDoc(k)}else dlg.querySelector('#puzzle-error').textContent='Не сходится. Проверьте записи и попробуйте ещё раз.'};return
+ openModal(heading(c.places[i][0],d[1])+'<p>'+d[4][1]+'</p><form id="puzzle">'+puzzleBoard()+'<input aria-label="Ответ" name="code" autocomplete="off" maxlength="10" inputmode="'+(/^\d/.test(d[4][0])?'numeric':'text')+'" placeholder="····"><div id="puzzle-error" role="status"></div><button class="primary wide">Проверить '+icon('arrow')+'</button></form>'+(s.rank<2?'<details><summary>Подсказка к головоломке</summary><p>'+d[4][2]+'</p></details>':'')+btn(back,icon('back')+'К осмотру','textbtn')+planButton());
+ const form=dlg.querySelector('form');form.elements.code.oninput=()=>changePuzzle('input');form.onsubmit=e=>{e.preventDefault();if(form.elements.code.value.replace(/[\s:]/g,'').toUpperCase()===d[4][0]){s.read.push(k);save();refreshGuide();readDoc(k)}else dlg.querySelector('#puzzle-error').textContent='Не сходится. Проверьте записи и попробуйте ещё раз.'};return
  }
  let isNew=!s.read.includes(k);
- if(isNew){s.read.push(k);save();showMap()}
- let unlocked=-1;
- openModal(heading('Улика · '+c.places[i][0],d[1])+exhibitArt(d,i)+'<article class="paper">'+photo(k)+'<div>'+d[2]+'</div>'+esc(d[3])+'<footer>СЕВЕРИНСК &nbsp; / &nbsp; '+c.date.toUpperCase()+' 1996</footer></article><div class="saved">'+icon('check',16)+(isNew?'Добавлено в журнал':'В журнале улик')+'</div>'+routeNote(i,k)+(unlocked>=0?btn('meet:'+unlocked,icon('person',18)+'Новый вопрос · '+c.places[unlocked][5][1]+icon('arrow',17),'entry lead'):'')+'<div class="row">'+btn(back,icon('back')+(fromJournal?'Журнал':'К осмотру'),'secondary grow')+btn('close',icon('map')+'На карту','secondary grow')+'</div>','document')
+ if(isNew){s.read.push(k);save();refreshGuide()}
+ openModal(heading('Улика · '+c.places[i][0],d[1])+documentGuide(i,k)+exhibitArt(d,i)+'<article class="paper">'+photo(k)+'<div>'+d[2]+'</div>'+esc(d[3])+'<footer>СЕВЕРИНСК &nbsp; / &nbsp; '+c.date.toUpperCase()+' 1996</footer></article><div class="saved">'+icon('check',16)+(isNew?'Добавлено в журнал':'В журнале улик')+'</div>'+routeNote(i,k)+afterReading()+'<div class="row">'+btn(back,icon('back')+(fromJournal?'Журнал':'К осмотру'),'secondary grow')+btn('close',icon('map')+'На карту','secondary grow')+'</div>','document')
 }
 function notes(){
  openModal(heading('Дело № '+number(current),'Блокнот')+'<p class="muted">'+(room?'Записи видны всей команде. Черновик виден только вам.':'Записывайте имена, время и версии. Черновик сохранится автоматически.')+'</p><textarea maxlength="3000" rows="5" placeholder="Моя версия…" aria-label="Новая заметка">'+esc(s.draft)+'</textarea>'+btn('addNote',icon('plus',17)+'Добавить запись','primary wide')+s.notes.map((n,i)=>'<div class="quote note">'+(!room?ib('del:'+i,'trash','Удалить запись'):'')+'<small>'+esc(n.date)+'</small><p>'+esc(n.text)+'</p></div>').join(''));
  dlg.querySelector('textarea').oninput=e=>{s.draft=e.target.value;save()}
 }
-function hints(){openModal(heading('Помощь в расследовании','Подсказки')+'<p class="muted">Открыто '+s.hints+' из '+allowance()+'. Каждая следующая наводка конкретнее предыдущей.</p>'+c.hints.slice(0,s.hints).map((h,i)=>'<div class="quote"><b>Подсказка '+(i+1)+'</b><p>'+h+'</p></div>').join('')+(s.hints<allowance()?btn('moreHint',icon('bulb')+(s.hints?'Следующая подсказка':'Открыть подсказку'),'primary wide'):'')+btn('close','Вернуться к делу','secondary wide'))}
+function hints(){openModal(heading('Помощь в расследовании','Подсказки')+'<p class="muted">Открыто '+s.hints+' из '+allowance()+'. Каждая следующая наводка конкретнее предыдущей.</p>'+c.hints.slice(0,s.hints).map((h,i)=>'<div class="quote"><b>Подсказка '+(i+1)+'</b><p>'+h+'</p></div>').join('')+(s.hints<allowance()?btn('moreHint',icon('bulb')+(s.hints?'Следующая подсказка':'Открыть подсказку'),'primary wide'):'')+planButton('Что делать дальше?')+btn('close','Вернуться к делу','secondary wide'))}
 let room='',online=1,invite='',timer,sending=false,dirty=false;
 const player=Math.random().toString(36).slice(2);
 const shared=()=>({deadline:s.deadline,logs:s.logs,finds:s.finds,calls:s.calls,lab:s.lab,chron:s.chron,shown:s.shown,wire:s.wire,points:s.points,ending:s.ending,failed:s.failed,side:s.side,trail:s.trail,extra:s.extra,city:s.city,read:s.read,seen:s.seen,asked:s.asked,links:s.links,notes:s.notes,solved:s.solved});
@@ -132,7 +131,7 @@ async function syncTeam(){
  if(msg.data.failed&&!s.failed){failure(msg.data.failed);count++}
  if(msg.data.solved&&(!s.solved||s.ending!==msg.data.ending)){s.solved=true;s.ending=msg.data.ending;s.points=msg.data.points;count++}
  if(count&&dlg.open&&dlg.classList.contains('threadDialog')&&!pinDrag)threads();
- if(online!==msg.online||count){online=msg.online;showMap();if(count&&dlg.open&&dlg.classList.contains('journal'))journal();if(count&&!dlg.open)toast('Команда пополнила материалы дела')}
+ if(online!==msg.online||count){online=msg.online;showMap();if(count&&dlg.open&&dlg.classList.contains('journal'))journal();if(count&&dlg.open&&dlg.classList.contains('case-plan'))casePlan();if(count&&!dlg.open)toast('Команда пополнила материалы дела')}
  }catch{if(active===room&&online){online=0;showMap();toast('Нет связи с командой. Повторяем подключение…')}}
  finally{sending=false;if(dirty&&room)syncTeam()}
 }
@@ -191,7 +190,6 @@ document.addEventListener('click',async e=>{
  const body=dlg.querySelector('.modal-body'),top=body.scrollTop;
  chosen=chosen.includes(b)?chosen.filter(k=>k!==b):[...chosen.slice(-1),b];journal();dlg.querySelector('.modal-body').scrollTop=top;break}
  case 'clear':chosen=[];journal();break;
- case 'compare':compare();break;
  case 'notes':notes();break;
  case 'addNote':if(s.draft.trim()){s.notes.unshift({id:player+Date.now(),date:new Date().toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),text:s.draft.trim()});s.draft='';save();notes()}else dlg.querySelector('textarea').focus();break;
  case 'del':s.notes.splice(i,1);save();notes();break;
@@ -203,7 +201,6 @@ document.addEventListener('click',async e=>{
  case 'zoomin':zoomMap(1);break;
  case 'zoomout':zoomMap(-1);break;
  case 'center':cancelAnimationFrame(flight);orbit=0;tilt=54;aim=hover=-1;fly(centreX,centreZ,1);break;
- 
  case 'traffic':toggleTraffic();watch();break;
  case 'plane':switchView();break;
  case 'labels':labelsOn=!labelsOn;target.setAttribute('aria-pressed',String(labelsOn));hover=-1;plot();break;

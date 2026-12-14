@@ -52,13 +52,15 @@ const packetTexts=`
 
 function weave(r,n){
  const pp=r.places;
- for(let p of pp){p.routes=[];p.leads={}}
+ for(let p of pp){p.routes=[];p.leads={};p.leadRefs={}}
  const note=(i,k,line,doc)=>{
   if(i===k)return;
   const p=pp[i],o=pp[k].site;
   const id=doc||p[4].filter(d=>!d[4]&&!/^[zxm]\d+$/.test(d[0]))[0]?.[0]||p[4][0]?.[0];
   if(!id)return;
   const text=line.replace('@',o.name).replace('%',o.address).replace('~',o.phone);
+  const query=line.includes('~')?o.phone:line.includes('%')?o.address:o.name;
+  (p.leadRefs[id]??=[]).push({to:k,query,text});
   (p.leads[id]??=[]).push(text);p.routes.push(k)
  };
  let used={};

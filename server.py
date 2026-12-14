@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
-PAGES = {"/" + name: ROOT / name for name in ("index.html", "open.css", "open.js", "investigation.js", "routes.js", "files.js", "findings.js", "season.js", "bureau.js", "messages.js", "bureau.css", "cases.js", "stories.js", "city.js", "details.js", "secrets.js", "town3d.js", "survey.js", "land.js", "architecture.js", "mesh.js", "closeup.js", "noir.css", "game.js", "style.css")}
+PAGES = {"/" + name: ROOT / name for name in ("index.html", "open.css", "open.js", "guide.js", "investigation.js", "routes.js", "files.js", "findings.js", "season.js", "bureau.js", "messages.js", "bureau.css", "cases.js", "stories.js", "city.js", "details.js", "secrets.js", "town3d.js", "survey.js", "land.js", "architecture.js", "mesh.js", "closeup.js", "noir.css", "game.js", "style.css")}
 PAGES["/"] = ROOT / "index.html"
 for asset in (ROOT / "assets").iterdir():
     if asset.suffix in {".mp3", ".svg", ".webp", ".woff2", ".js"}:

@@ -12,3 +12,84 @@
 @media(max-width:390px){.game .view-controls{gap:3px}.game .view-controls button{width:29px;height:34px}.game .mobile-list{padding-inline:7px}.game .case-title{max-width:39vw}}
 @media(max-width:350px){.game .view-controls button{width:26px;height:32px}.game .view-controls{right:6px}.game .mobile-list{left:6px;padding:8px;font-size:11px}}
 
+/* The notebook stays outside the moving canvas. */
+.guide-strip{display:none}
+.guide-panel{padding:16px 17px 0}
+.guide-panel .sectiontitle{padding:0 3px 12px}
+.plan-link{min-height:32px;font-weight:600;white-space:nowrap}
+.guide-panel .plan-link,.guide-strip .plan-link{font-size:16px;color:#ffe1b3}
+.next-card,.lead-hit,#report-count{background:linear-gradient(115deg,#c59a5421,#c49b6508);border:1px solid #d5aa6f59;border-radius:5px;padding:15px 16px}
+.next-card .overline{margin:0;color:#eab97a;font-size:11px;letter-spacing:1.55px}
+.next-card p,.lead-hit p,#report-count p,.instruction{font:400 14px/1.5 Golos,Arial,sans-serif;color:#ded4c5;margin:8px 0}
+.next-card .primary{font-size:14px;min-height:44px;padding:10px 12px;white-space:normal;overflow-wrap:anywhere}
+.next-card .icon,.quick-move .icon,.source-link .icon{flex-shrink:0}
+.game .asidehead{padding:16px 0 12px}.game .asidehead .stats{margin:0}
+.game aside .places{padding-block:6px;min-height:74px}
+.game aside{overflow:auto;scrollbar-width:thin}
+.optional-task>small{margin-left:21px;color:#b1a99c;font-size:12px}
+.optional-task .trail-link{background:none;border-color:#bca48540}
+.case-plan .task{margin:12px 0 18px;font-size:16px}
+.case-plan .entry span,.lead-hit,.quick-move,.source-link,.next-card,.chosen-records{overflow-wrap:anywhere}
+.case-plan .entry small{font-weight:400;font-size:13px;line-height:1.5;margin-top:3px}
+.case-plan .entry svg:last-child{margin-left:auto}
+.case-plan details .entry{margin-bottom:0}
+.case-plan .officebar,.modal-body .officebar{column-gap:17px}
+.officebar .plan-link{min-height:28px}
+.case-plan .overline{color:#e2b678}
+.lead-hit{margin:14px 0 16px}.lead-hit small{color:#f3be80}
+.lead-hit .row{margin-top:13px}.lead-hit .row button{font-size:14px}
+.backpage p{margin:12px 0 0}
+.source-link{min-height:40px;padding:6px 0;text-align:left}
+.fresh-paper{border-left:3px solid #ddad6f;background:#d7ac6611}
+.doc-tools{margin:0 0 12px;justify-content:space-between}
+.brief .plan-link{margin-top:6px}
+#compareHelp{margin-bottom:14px}
+.sample{min-height:36px;text-align:left}
+.chosen-records{overflow:auto;max-height:23vh;scrollbar-width:thin}
+.chosen-records details{margin:4px 0;padding:7px 10px;background:#dfb46b0e;font-size:14px}
+.chosen-records details p{white-space:pre-line;font-size:14px;margin:9px 0}
+#deduced:not(:empty){border-block:1px solid #d3b17d55;margin:10px 0;padding:8px 0}
+#deduced .textbtn{min-height:40px;margin-right:15px}
+#deduced .quote{margin:9px 0}
+#report-count b{color:#efc586}#report-count p{margin-bottom:0}
+.reportrow.filled b:before{content:'✓ ';color:#9fc293}
+@media(max-width:980px){
+ .guide-strip{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 13px;background:linear-gradient(90deg,#2c261e,#1c1b19);border-bottom:1px solid #dcb3764f}
+ .guide-strip .plan-link{font-size:14px;min-height:39px}
+ .quick-move{background:#e8b779;color:#261a0f;min-height:40px;font-size:14px;font-weight:650;padding:7px 12px;border-radius:4px;min-width:0}
+ .quick-move span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-align:left}
+}
+@media(max-width:600px){
+ .modal-body .officebar{column-gap:14px}
+ .doc-tools .textbtn{font-size:12px;gap:4px}
+ .lead-hit,.next-card,#report-count{padding:12px}
+ .lead-hit .row{gap:7px}.lead-hit .row button{padding:10px;font-size:13px}
+ .case-plan .entry{gap:10px}
+ .case-plan .task{font-size:15px}
+ .case-plan .entry small{font-size:12px}
+ .guide-strip .plan-link,.quick-move{font-size:13px}
+ .journal .tabs button{font-size:11px}
+}
+@media(max-width:365px){
+ .guide-strip{gap:7px;padding:5px 9px}
+ .quick-move{font-size:12px;padding:6px 8px}
+ .journal .tabs{display:grid;grid-template-columns:1fr 1fr}
+ .doc-tools{gap:3px}
+ .doc-tools .icon{display:none}
+}
+@media(max-height:500px) and (max-width:980px){
+ .guide-strip{padding-block:1px}
+ .guide-strip button{min-height:32px}
+}
+
+.cardpool .entry[hidden]{display:none}
+.all-cards{min-height:36px;margin-bottom:6px}
+.after-read{margin-bottom:12px}
+.after-read button{white-space:normal;overflow-wrap:anywhere}
+.reportrow .report-preview{grid-column:1/-1;color:#e3c9a4;line-height:1.55;font-size:13px}
+.report-preview:empty{display:none}
+.modal-body .officebar button:is(.primary,.secondary){padding:9px 13px}
+@media(max-width:600px){
+ .modal-body .officebar:has([data-do=checkIdea]){justify-content:flex-start;gap:8px 14px}
+ .modal-body .officebar:has([data-do=checkIdea]) .primary{flex:1}
+}

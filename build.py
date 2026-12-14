@@ -5,7 +5,7 @@ def read(name): return (base/name).read_text(encoding="utf-8-sig")
 def uri(name):
     kind={".mp3":"audio/mpeg",".webp":"image/webp",".woff2":"font/woff2",".svg":"image/svg+xml"}[Path(name).suffix]
     return "data:"+kind+";base64,"+base64.b64encode((base/name).read_bytes()).decode()
-text=read("index.html").replace("?v=stream4", "")
+text=read("index.html").replace("?v=guide5", "")
 def script(m):
     return '<script>\n'+read(m[1]).replace('</script','<\\/script')+'\n</script>'
 text=re.sub(r'<link rel="stylesheet" href="([^"]+)">',lambda m:'<style>\n'+read(m[1])+'\n</style>',text)

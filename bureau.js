@@ -3,7 +3,7 @@ const music=new Audio('assets/nocturne.mp3'), tapes=["assets/tape0.mp3","assets/
 music.loop=true;music.volume=.28;
 const ranks=['Новичок','Детектив','Эксперт','Легенда'],tones=['Дружелюбно','Официально','С подозрением','Настойчиво','Провокационно'];
 const weather=['Ясно','Дождь','Туман','Гроза','Снег'];
-let pinStart=null,pinDrag=null,sequence=[],lastMove=0;
+let pinStart=null,lastThread=null,pinDrag=null,sequence=[],lastMove=0;
 function expandedState(){return {rank:1,timed:false,deadline:0,failed:'',elapsed:0,trust:[2,2,2,2],tone:[0,0,0,0],shown:[],calls:[],finds:[],lab:[],wire:{},events:[],chron:false,proof:[],ending:-1,points:0,tape:false,route:[],choice:0,press:0}}
 const allowance=()=>[3,2,1,0][s.rank],minutes=()=>[45,90,150,240][c.grade],required=()=>[1,2,3,4][s.rank];
 function overview(){
@@ -76,7 +76,7 @@ function threads(){
  const old=dlg.querySelector('.corkScroll'),left=old?.scrollLeft||0,top=old?.scrollTop||0;
  const cards=cardSet(),height=Math.max(510,Math.ceil(cards.length/5)*142+42);
  if(!cards.find(k=>k[0]===pinStart))pinStart=null;
- openModal(heading('Рабочее досье　 /　'+c.title,'Доска расследования')+'<div class="officebar">'+btn('notes',icon('plus',15)+'Заметка','textbtn')+btn('suspect','Отметить подозрение','textbtn',pinStart?'':'disabled')+btn('unpin','Снять выбор','textbtn')+btn('deduce','Версии','textbtn')+btn('journal','Журнал','textbtn')+'</div><p class="muted">Перетащите карточку за фото или текст. Два нажатия связывают карточки красной нитью. Повторите, чтобы убрать нить. Объедините цепочку в разделе «Версии».</p><div class="corkScroll"><div class="cork" style="height:'+height+'px"><svg class="threads"></svg>'+cards.map(([id,img,label,role],j)=>{
+ openModal(heading('Рабочее досье　 /　'+c.title,'Доска расследования')+'<div class="officebar">'+btn('notes',icon('plus',15)+'Заметка','textbtn')+btn('suspect','Отметить подозрение','textbtn',pinStart?'':'disabled')+btn('unpin','Снять выбор','textbtn')+btn('deduce',pinStart||lastThread?'Проверить цепочку':'Версии','textbtn')+planButton()+btn('journal','Журнал','textbtn')+'</div><p class="muted">Перетащите карточку за фото или текст. Два нажатия связывают карточки красной нитью. Повторите, чтобы убрать нить. Выберите связанную карточку и нажмите «Проверить цепочку». Для вывода нужны хотя бы два документа или показания.</p><div class="corkScroll"><div class="cork" style="height:'+height+'px"><svg class="threads"></svg>'+cards.map(([id,img,label,role],j)=>{
  const pos=s.wire['at'+id]?.v||[29+j%5*175,24+Math.floor(j/5)*142];
  return '<button class="slip '+(pinStart===id?'chosen ':'')+(s.wire['sus'+id]?.v?'accused':'')+'" data-pin="'+esc(id)+'" style="left:'+pos[0]+'px;top:'+pos[1]+'px;--turn:'+(j%5-2)*1.25+'deg">'+img+'<b>'+label+'</b><small>'+role+'</small></button>'
  }).join('')+'</div></div>','threadDialog');
@@ -91,8 +91,8 @@ function strings(){
  }).join('')
 }
 function threadPin(id){
- if(pinStart&&pinStart!==id){const key='line:'+[id,pinStart].sort().join(':');editWire(key,!s.wire[key]?.v);pinStart=null}
- else pinStart=pinStart===id?null:id;
+ if(pinStart&&pinStart!==id){const key='line:'+[id,pinStart].sort().join(':');editWire(key,!s.wire[key]?.v);lastThread=s.wire[key].v?id:null;pinStart=null}
+ else {lastThread=null;pinStart=pinStart===id?null:id}
  threads()
 }
 dlg.addEventListener('pointerdown',e=>{let b=e.target.closest('.slip');if(!b)return;pinDrag={b,x:e.clientX,y:e.clientY,a:b.offsetLeft,h:b.offsetTop,id:e.pointerId,moved:false};b.setPointerCapture(e.pointerId)});
@@ -104,10 +104,10 @@ dlg.addEventListener('pointerup',e=>{if(!pinDrag)return;const {b,moved}=pinDrag;
 dlg.addEventListener('pointercancel',()=>pinDrag=null);
 dlg.addEventListener('click',e=>{const b=e.target.closest('.slip');if(b&&(!e.detail||performance.now()-lastMove>200))threadPin(b.dataset.pin)});
 function order(message=''){
- if(!s.chron&&s.read.length<4)return openModal(heading('Реконструкция','Недостаточно материалов')+'<p>Порядок событий можно восстановить по документам. Соберите как минимум четыре материала.</p>'+btn('inventory','Просмотреть опись','primary wide')+btn('close','К карте','secondary wide'));
+ if(!s.chron&&s.read.length<4)return openModal(heading('Реконструкция','Недостаточно материалов')+'<p>Порядок событий можно восстановить по документам. Соберите как минимум четыре материала.</p>'+planButton('Где искать материалы?')+btn('inventory','Просмотреть опись','primary wide')+btn('close','К карте','secondary wide'));
  const arr=reconstructions[current];if(s.chron)sequence=[0,1,2,3];
  const shuffled=[[2,0,3,1],[1,3,0,2],[3,2,0,1],[1,0,3,2]][current%4];
- openModal(heading('Реконструкция　 /　'+sequence.length+' из 4','Ход событий')+'<p>Нажмите на события от самого раннего к последнему. Проверяйте время по документам.</p>'+sequence.map((n,j)=>'<div class="quote"><b>'+number(j)+'　'+arr[n]+'</b></div>').join('')+shuffled.filter(n=>!sequence.includes(n)).map(n=>btn('event:'+n,icon('plus',16)+arr[n],'entry')).join('')+(s.chron?'<p class="saved">Хронология подтверждена</p>':(message?'<p class="task">'+message+'</p>':'')+'<div class="row bottom">'+btn('undo','Назад','secondary',sequence.length?'':'disabled')+btn('clearSeq','Сбросить','secondary')+btn('checkSeq','Проверить','primary grow',sequence.length===4?'':'disabled')+'</div>')+btn('verdict','К отчёту','secondary wide'))
+ openModal(heading('Реконструкция　 /　'+sequence.length+' из 4','Ход событий')+'<p>Нажмите на события от самого раннего к последнему. Проверяйте время по документам.</p>'+sequence.map((n,j)=>'<div class="quote"><b>'+number(j)+'　'+arr[n]+'</b></div>').join('')+shuffled.filter(n=>!sequence.includes(n)).map(n=>btn('event:'+n,icon('plus',16)+arr[n],'entry')).join('')+(s.chron?'<p class="saved">Хронология подтверждена</p>':(message?'<p class="task">'+message+'</p>':'')+'<div class="row bottom">'+btn('undo','Назад','secondary',sequence.length?'':'disabled')+btn('clearSeq','Сбросить','secondary')+btn('checkSeq','Проверить','primary grow',sequence.length===4?'':'disabled')+'</div>')+planButton()+btn('verdict','К отчёту','secondary wide'))
 }
 const endings=['Внутренний отчёт','Первая полоса','Защищённый свидетель','Открытое слушание','Город заговорил'];
 const aftermath=['Дежурный запечатывает оригинал. Дело закрыто, но к утру из архива исчезает список тех, кто заказывал справки. Ваша копия остаётся единственной.','Редакция снимает рекламу с первой полосы. Бюро получает пачку писем. Один из свидетелей узнаёт себя по деталям и больше не берёт трубку.','Вы вычёркиваете имена из копии. На рассвете в бюро звонит человек, который несколько месяцев боялся говорить. Он готов дать показания в закрытом заседании.','К утру копии уже у трёх независимых редакторов. На слушании зачитывают и показания, и документы. У комиссии больше нет возможности потерять папку.','Зал не вмещает всех, и секретарь выставляет динамик на подоконник. По очереди звучат шесть историй. Фонд «Контур» лишается городской концессии. Впервые за год ни один экземпляр «Вестника» не выкуплен заранее.'];
@@ -152,13 +152,13 @@ document.addEventListener('click',e=>{
  case 'develop':develop(i);break;
  case 'stamp':if(n===(100+((current*139+i*53)%899))%3){if(!s.lab.includes(i))s.lab.push(i);save();develop(i)}else dlg.querySelector('#labresult').textContent='Оттиск не совпадает. Сверьте номер ещё раз.';break;
  case 'threads':threads();break;
- case 'unpin':pinStart=null;threads();break;
+ case 'unpin':pinStart=lastThread=null;threads();break;
  case 'suspect':if(pinStart){editWire('sus'+pinStart,!s.wire['sus'+pinStart]?.v);pinStart=null;threads()}break;
  case 'order':sequence=[];order();break;
  case 'event':sequence.push(i);order();break;
  case 'undo':sequence.pop();order();break;
  case 'clearSeq':sequence=[];order();break;
- case 'checkSeq':if(sequence.join('')==='0123'){s.chron=true;save();order()}else order('Порядок не сходится. Проверьте даты и время.');break;
+ case 'checkSeq':if(sequence.join('')==='0123'){s.chron=true;save();refreshGuide();order()}else order('Порядок не сходится. Проверьте даты и время.');break;
  case 'links':tab='links';chosen=[];journal();break;
  case 'proof':{let top=dlg.querySelector('.modal-body').scrollTop;s.proof=s.proof.includes(i)?s.proof.filter(k=>k!==i):[...s.proof,i];save();verdict();dlg.querySelector('.modal-body').scrollTop=top;break}
  case 'reopen':upgrade();save();if(s.ending===4)endCase();else contour();break;

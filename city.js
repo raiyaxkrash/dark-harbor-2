@@ -150,7 +150,7 @@ function cityVisit(id,inspect=false){
  if(inspect&&relevant&&s.side===o.step){s.side++;save();showMap()}
  const unlocked=relevant&&o.step<s.side;
  const searchResult=found?'<div class="quote"><b>'+trails[current][2][personal][1]+'</b><p>'+trails[current][2][personal][2]+'</p></div>'+btn('trail','Продолжить скрытый след'+icon('arrow',16),'primary wide'):unlocked?'<div class="quote"><b>'+errands[current][0]+' · '+(o.step+1)+'/4</b><p>'+o.reveal+'</p></div>':inspect?'<p class="muted">Вы осмотрели это место. Новых следов по текущему поручению здесь нет.</p>':'';
- openModal(panorama(o.district)+'<div class="pad">'+heading(districts[o.district]+' · '+o.address,o.name)+addressDetails(o)+searchResult+(inspect?btn('mail','Дневник почтальона · район '+Math.min(postalProgress()[o.district],3)+'/3','textbtn'):'')+(!inspect&&!unlocked&&!found?btn('inspect:'+id,icon('search')+'Осмотреть место','primary wide'):'')+'<div class="row bottom">'+btn('directory',icon('back',17)+'Справочник','secondary grow')+btn('side','Поручение · '+s.side+'/4','secondary grow')+'</div></div>','brief')
+ openModal(panorama(o.district)+'<div class="pad">'+heading(districts[o.district]+' · '+o.address,o.name)+planButton("Вернуться к расследованию")+addressDetails(o)+searchResult+(inspect?btn('mail','Дневник почтальона · район '+Math.min(postalProgress()[o.district],3)+'/3','textbtn'):'')+(!inspect&&!unlocked&&!found?btn('inspect:'+id,icon('search')+'Осмотреть место','primary wide'):'')+'<div class="row bottom">'+btn('directory',icon('back',17)+'Справочник','secondary grow')+btn('side','Поручение · '+s.side+'/4','secondary grow')+'</div></div>','brief')
 }
 function sideTask(){
  let [t,desc,steps]=errands[current];
