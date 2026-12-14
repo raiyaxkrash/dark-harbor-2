@@ -1,0 +1,69 @@
+:root{--bg:#0e0e0e;--panel:#1b1b1a;--line:#ead9b82d;--text:#f2eadc;--dim:#bfbab1;--warm:#e8ad79;--ember:#b9573e;--mint:#b3c5aa}
+::selection{background:#a0442e;color:#fff4df}
+.home{background:#0b0b0b}.sky{filter:grayscale(.77) sepia(.16) contrast(1.09) brightness(.93)}
+.home:after{background:linear-gradient(90deg,#0909099e,transparent 58%),linear-gradient(180deg,#07070799,transparent 22%,transparent 42%,#0a090963 58%,#090909ef 92%,#090909)}
+.title h1{filter:drop-shadow(2px 6px 6px #0006)}
+.title .eyebrow{color:#e5a56e}.title .eyebrow i{background:#c56141}
+.brand img{filter:sepia(.26)}.brand small{color:#d8cbb3}
+.shelf h2{font-weight:550}
+.how,.round,.secondary{background:#131313ad;border-color:#e4d6be45}
+button:is(.how,.round,.secondary):hover{background:#38332d;border-color:#c5ab82}
+.art{filter:grayscale(.44) sepia(.15) contrast(1.07)}
+.card{border-radius:6px;border-color:#efe4d14f;background:#151515;box-shadow:0 12px 24px #0006}
+.card:hover .art{filter:grayscale(.1) contrast(1.08)}
+.shade{background:linear-gradient(180deg,#0002 0%,transparent 28%,#0a090810 37%,#090808d9 81%,#080808fc 100%),linear-gradient(100deg,#03030338,transparent 58%)}
+.tag,.status{border-radius:3px;background:#100f0ecc;border-color:#deceb437}
+.tag svg,.navbtn svg,.location svg{color:#e1ac72}
+.info strong{font-family:Oswald,sans-serif;font-weight:500;letter-spacing:.002em;font-size:clamp(23px,2.1vw,36px);margin-bottom:11px}
+.meta{color:#d9d4c9}
+.gamehead,nav{background:linear-gradient(100deg,#141413,#191918 60%,#121211)}
+aside{background:linear-gradient(90deg,#1b1b19,#171716)}
+.gamehead,.asidehead,nav{border-color:#e7d2af35}
+.case-title strong{font:500 23px/1.26 Oswald;letter-spacing:.25px}
+.spot{border-radius:4px}.portrait{filter:grayscale(.78) sepia(.19) contrast(1.08)}
+.primary,.secondary,.entry,textarea,select,input,.quote{border-radius:4px}
+.primary{background:#e2af7b;color:#17140f}.primary:hover:not(:disabled){background:#f4c38c}
+.gamehead .team{border-radius:5px}.navbtn b{background:#efe5cc18}
+dialog{background:radial-gradient(ellipse at 30% 0%,#282724,#1b1b1a 72%);border-color:#d4be964a;border-radius:8px}
+dialog::backdrop{background:#050505bf}
+.modal-body>.round:first-child{background:#100f0de6}
+.muted,.date,.stats,.overline,.entry small,.witness small,.tabs button{color:var(--dim)}
+input,textarea,select,.quote{background:#101010;color:#e6dfd0}
+p,.quote p{color:#ddd9d2}
+.task,.quote b{color:#e7c39a}
+.panorama,.citymap,.board:not(.mode-3d .board){filter:grayscale(.71) sepia(.24) contrast(1.06)}
+.paper{border-radius:1px;color:#33291c}
+.choice,.gridcell,.tumblers>div{background:#32302c}
+.choice.picked,.gridcell.picked{background:#f2be89}
+.district-tag{background:#11110ff0}
+.atlas-btn,.mobile-list,.legend,.zooms .round,.view-controls .round{background:#131210ed;border-color:#e5d7b75e;border-radius:4px;color:#f6ecda}
+.viewport{background:#111}.viewport:before{filter:blur(15px) grayscale(.85)}
+.viewport.mode-3d:before{display:none}
+.relief{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:contrast(1.09) saturate(.78)}
+.mode-3d .board{position:absolute;inset:0;background:transparent;box-shadow:inset 0 0 80px 14px #0006}
+.marker{filter:drop-shadow(0 3px 4px #0007)}
+.marker .dot{background:#f1ddba;color:#1b1713;border:2px solid #211d18;box-shadow:0 0 0 1px #e6d6b7b8;font-size:14px}
+.marker.done .dot{background:#bbcfb4}.marker.seen .dot{background:#726c61;color:white}.marker.new .dot{background:#db835b}
+.marker .label{background:#12100ef2;border-radius:3px;color:#fff5e3;border-color:#ebd5b04a}
+.marker:hover .dot,.marker:hover .label{background:#f2bc80;color:#181007}
+.view-controls{position:absolute;bottom:15px;right:17px;display:flex;align-items:center;gap:6px;z-index:2}
+.view-controls .round{min-height:38px;width:38px;font-weight:600}
+.view-controls .rotate{font:25px/1 Arial}
+.view-controls .north svg{transition:transform .2s}
+.viewport:not(.mode-3d) .rotate,.viewport:not(.mode-3d) .north,.viewport:not(.mode-3d) button[data-do=pitch]{display:none}
+.atlas-btn:hover,.district-tag:hover{background:#dfad79;color:#16130f}
+.zooms .round:hover,.view-controls .round:hover{background:#514434}
+.trail-link{background:#bd8a4c10}
+.game .atlas-group,.zooms,.view-controls,.mobile-list,.legend{z-index:4}
+@media(max-width:1050px){.info strong{font-size:23px}}
+@media(max-width:760px){.home:after{background:linear-gradient(90deg,#08070685,transparent 90%),linear-gradient(180deg,#08070760,transparent 250px,#090909 510px)}.info strong{font-size:26px}.gamehead .case-title strong{font-size:17px}.view-controls{right:10px;bottom:12px;gap:4px}.view-controls .round{width:34px;min-height:37px}.mobile-list{min-height:37px;padding:8px 11px}.mode-3d .board{box-shadow:inset 0 0 35px #0005}.marker .label{font-size:11px}}
+@media(max-width:360px){.mobile-list{gap:4px;font-size:11px;padding:8px}.view-controls .round{width:32px}.info strong{font-size:23px}}
+
+.smallpin{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#dfc394;border:2px solid #211a12;box-shadow:0 0 0 1px #e6d8bc88,0 2px 6px black;width:15px;height:15px}
+.smallpin.visited{background:#83a795}
+.smallpin span{display:none;position:absolute;bottom:21px;background:#151411;color:#fcefd6;white-space:nowrap;border:1px solid #debe80;padding:5px 8px;border-radius:4px;font-size:12px}
+.smallpin:hover,.smallpin:focus-visible{z-index:8;background:#fff2c3}
+.smallpin:hover span,.smallpin:focus-visible span{display:block}
+.marker{z-index:2}
+.atlas-btn.on{color:#211d19;background:#e1b478}
+@media(max-width:680px){.atlas-btn[data-do="points"] span{display:none}.atlas-btn[data-do="points"] svg{display:block}.atlas-btn{padding:9px 7px}}
