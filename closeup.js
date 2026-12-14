@@ -19,6 +19,9 @@ function streetDetail(T,scene,materials){
   g.visible=f.m>=9;if(!g.visible)return;
   const x=Math.round(cam.x/28)*28,z=Math.round(cam.z/28)*28;
   if(region===x+'/'+z)return;
+  // Keep the existing neighbourhood during a gesture. A settled camera
+  // builds one detailed ground texture instead of one per crossed block.
+  if(f.inMotion)return true;
   region=x+'/'+z;
   for(let m of g.children){if(m.isInstancedMesh)m.dispose();if(m===localGround){m.geometry.dispose();m.material.map.dispose();m.material.dispose()}}
   g.clear();
@@ -103,5 +106,5 @@ function streetDetail(T,scene,materials){
    const m=new T.InstancedMesh(shape,material,items.length);items.forEach(([matrix,col],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color.set(col))});g.add(m)
   }
  }
- return (f,earth)=>{populate(f);if(paint)paint.color.copy(earth.color)}
+ return (f,earth)=>{const pending=populate(f);if(paint)paint.color.copy(earth.color);return !!pending}
 }

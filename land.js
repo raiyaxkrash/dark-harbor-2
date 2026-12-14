@@ -6,12 +6,39 @@ function altitude(x,z){
  return 14*rise(94,59,82,57)+7*rise(59,139,57,50)+9*rise(553,68,48,69)+5*rise(558,237,42,45)+12*rise(48,-6,125,44)+7*rise(391,-4,40,52)+2*rise(202,167,59,62)+1.2*rise(137,278,41,79)
 }
 function pathLength(a){
- let sum=0;const len=[0];for(let i=1;i<a.length;i++){sum+=Math.hypot(a[i][0]-a[i-1][0],a[i][1]-a[i-1][1]);len.push(sum)}
- return {length:sum,at(t,side=0){t=Math.max(0,Math.min(sum,t));let i=1;while(len[i]<t&&i+1<a.length)i++;
- let [x,z]=a[i-1],dx=a[i][0]-x,dz=a[i][1]-z,f=(t-len[i-1])/(len[i]-len[i-1]||1),ang=Math.atan2(dz,dx);
- return [x+dx*f-side*Math.sin(ang),z+dz*f+side*Math.cos(ang),ang]}}
+ let sum=0;const segments=[];
+ for(let i=1;i<a.length;i++){
+  const [x,z]=a[i-1],dx=a[i][0]-x,dz=a[i][1]-z,len=Math.hypot(dx,dz);
+  if(!len)continue;
+  segments.push({x,z,start:sum,c:dx/len,s:dz/len,angle:Math.atan2(dz,dx)});sum+=len
+ }
+ return {length:sum,at(t,side=0){
+  if(!segments.length)return [a[0][0],a[0][1],0];
+  let lo=0,hi=segments.length;t=Math.max(0,Math.min(sum,t));
+  while(lo+1<hi){const mid=(lo+hi)>>1;if(segments[mid].start<t)lo=mid;else hi=mid}
+  const {x,z,start,c,s,angle}=segments[lo],d=t-start;
+  return [x+c*d-side*s,z+s*d+side*c,angle]
+ }}
 }
 const drives=survey.traffic.map(pathLength),railRoutes=survey.rails.map(pathLength);
+// Both map projections sample the same timetable and lanes.
+const vehiclePaint=[0xb49260,0x854132,0x40585d,0xc6b699,0x3f5150,0x7f755c,0x8a4729];
+const motorPool=drives.flatMap((path,i)=>Array.from({length:9},(_,j)=>({
+ path,dir:j%2?-1:1,speed:3.45+(j%4)*.79,offset:j*path.length/9+i*9,
+ paint:vehiclePaint[(i+j)%vehiclePaint.length],bus:j===3
+})));
+function roadTraffic(t,draw){
+ for(const {path,dir,speed,offset,paint,bus} of motorPool){
+  const r=(t*speed+offset)%path.length,[x,z,a]=path.at(dir<0?path.length-r:r,dir*1.02);
+  draw(x,z,dir<0?a+Math.PI:a,paint,bus,false)
+ }
+ railRoutes.forEach((v,i)=>{
+  let r=(t*8+219+i*161)%(v.length+237);
+  for(let j=0;j<8;j++){
+   let q=r-j*7.26;if(q>0&&q<v.length){let [x,z,a]=v.at(q);draw(x,z,a,j?0x3d5b50:0xa63e2b,false,true)}
+  }
+ })
+}
 const piers=[[231,438,1.14,18],[221,439,1.18,19],[208,438,1.18,14],[244,416,.36,20],[227,398,-.15,18],[405,406,2.1,18],[410,407,2.1,22],[415,408,2.1,20],[496,461,1.3,12],[483,461,1.3,17],[333,339,1.1,13]];
 let groundBitmap;
 function paintLand(box=mapBox,scale=0){
@@ -29,7 +56,7 @@ function paintLand(box=mapBox,scale=0){
  const sea=g.createLinearGradient(0,-100,390,540);sea.addColorStop(0,'#2d4d55');sea.addColorStop(.58,'#204149');sea.addColorStop(1,'#102b35');g.fillStyle=sea;g.fillRect(-120,-120,880,736);
  const mainland=new Path2D();for(let a of [...survey.land,survey.lake])mainland.addPath(poly(a));
  for(const [w,col] of [[15,'#527c731b'],[7,'#71948328'],[3.7,'#87a19133'],[1.4,'#b8b8a074']])line(mainland,col,w);
- for(let i=0;i<64000;i++){let x=rand()*860-110,z=rand()*700-98;g.fillStyle=['#7b9c9b3b','#010f181a','#eecc9228','#6c939a26'][i%4];g.fillRect(x,z,.15+rand()**3*3,.075+rand()*.16)}
+ for(let i=0;i<64000;i++){let x=rand()*860-110,z=rand()*700-98;let w=.15+rand()**3*3,h=.075+rand()*.16;if(!inFrame(x,z))continue;g.fillStyle=['#7b9c9b3b','#010f181a','#eecc9228','#6c939a26'][i%4];g.fillRect(x,z,w,h)}
  for(let [x,z,a,l] of piers){
  for(let i=0;i<130;i++){g.fillStyle=['#ffc4787a','#f7a0484f','#c6bd994f'][i%3];g.fillRect(x+l*Math.cos(a)+(rand()-.5)*3,z+l*Math.sin(a)+rand()**2*14,rand()*1.5,.22)}
  }
@@ -40,7 +67,7 @@ function paintLand(box=mapBox,scale=0){
  for(let j=1;j<=9;j++){let l=new Path2D();for(let i=0;i<=100;i++){let t=i*pi/50,rr=(j/9)*r*(.94+.08*Math.sin(4*t)+.06*Math.sin(t*7));l.lineTo(x+Math.cos(t)*rr,z+Math.sin(t)*rr*.74)}line(l,'#ceb68736',.27)}
  }
  for(let [x,z,t] of survey.trees){if(!inFrame(x,z))continue;ball(x,z,t*2.7,'#263d2e4b');ball(x+t*.6,z-.65*t,t*1.35,'#0e201f70')}
- for(let j=0;j<32000;j++){g.fillStyle=j%2?'#e1c48712':'#15191415';g.fillRect(rand()*860-110,rand()*680-80,rand()+.17,.23)}
+ for(let j=0;j<32000;j++){let x=rand()*860-110,z=rand()*680-80,w=rand()+.17;if(!inFrame(x,z))continue;g.fillStyle=j%2?'#e1c48712':'#15191415';g.fillRect(x,z,w,.23)}
  line(mainland,'#bcac81',1.45);line(mainland,'#463e32',.6);
  const street=survey.roads.filter(([,k])=>k!==3).map(([v,k])=>[poly(v,false),k]);
  for(let [p,k] of street)line(p,'#403e33',k===1?6:3.64);

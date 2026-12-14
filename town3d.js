@@ -21,21 +21,93 @@ function paintPlan(g,f){
  const [x,z]=xy(p.x,p.z);if(x<-6*m||z<-6*m||x>w+6*m||z>h+6*m)continue;
  g.save();g.translate(x,z);g.rotate(p.a);let u=p.w*m,v=p.l*m;
  g.fillStyle='#282723';g.fillRect(-u*.47,-v*.48,u,v);
- g.fillStyle=(p.id===(hover>=0?hover:aim))?'#eaa44f':'#'+p.type.wall.toString(16).padStart(6,'0');
+ g.fillStyle='#'+p.type.wall.toString(16).padStart(6,'0');
  g.fillRect(-u/2,-v/2,u,v);g.strokeStyle='#352b24';g.lineWidth=.135*m;g.strokeRect(-u/2,-v/2,u,v);
  if(m>3){g.fillStyle='#3d281842';g.fillRect(-u/2,0,u,v*.5);g.fillStyle='#d5bc8e';g.fillRect(-m*.6,v*.5,1.2*m,.5*m)}
  g.restore()
  }
  g.fillStyle='rgba(12,21,26,'+(.074+darkness()*.32)+')';g.fillRect(0,0,w,h)
 }
-function plot(){
+// One simulation clock across map rebuilds, camera gestures and both projections.
+let trafficPaused=false,trafficSeconds=0,trafficLast=0,trafficDraw,trafficView;
+try{trafficPaused=localStorage.getItem('harbor-traffic')==='paused'}catch{}
+function toggleTraffic(){
+ trafficPaused=!trafficPaused;
+ try{localStorage.setItem('harbor-traffic',trafficPaused?'paused':'running')}catch{}
+ scheduleTraffic()
+}
+function scheduleTraffic(){
+ if(trafficPaused||document.hidden||dlg.open||mode!=='map'||!trafficView?.isConnected){
+  cancelAnimationFrame(cityRAF);cityRAF=0;trafficLast=0;return
+ }
+ if(!cityRAF)cityRAF=requestAnimationFrame(advanceTraffic)
+}
+function advanceTraffic(now){
+ cityRAF=0;scheduleTraffic();
+ if(!cityRAF)return;
+ if(!trafficLast){trafficLast=now;return}
+ const dt=now-trafficLast;
+ if(dt<(trafficView.clientWidth<600?1000/24:1000/30)-1)return;
+ trafficLast=now;trafficSeconds+=Math.min(dt,250)/1000;
+ trafficDraw(trafficSeconds)
+}
+document.addEventListener('visibilitychange',scheduleTraffic);
+document.getElementById('dialog').addEventListener('close',scheduleTraffic);
+function planTraffic(f,dpr){
+ const {w,h,m,viewport,xy}=f;
+ let canvas=viewport.querySelector('.traffic');
+ if(!canvas){
+  canvas=document.createElement('canvas');canvas.className='traffic';
+  canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1';
+  viewport.prepend(canvas)
+ }
+ if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
+ }
+ const g=canvas.getContext('2d');
+ function draw(x,z,a,c,bus,train){
+  let [u,v]=xy(x,z);
+  if(u<-4*m||v<-4*m||u>w+4*m||v>h+4*m)return;
+  const L=Math.max(2.6,(train?6.85:bus?4.89:2.17)*m),D=Math.max(1.45,(train?2.16:bus?1.38:1.04)*m);
+  g.save();g.translate(u,v);g.rotate(a);
+  g.fillStyle='#242323';g.fillRect(-L*.5,-D*.5,L+1,D+1);
+  g.fillStyle='#'+c.toString(16).padStart(6,'0');g.fillRect(-L*.5,-D*.5,L,D);
+  if(m>2){g.fillStyle='#25363a';g.fillRect(-L*.32,-D*.43,L*.61,D*.86);g.fillStyle='#b9a884';g.fillRect(-L*.23,-D*.4,L*.4,D*.8)}
+  g.fillStyle='#ffe098';g.fillRect(L*.4,-D*.4,Math.max(1,L*.09),D*.8);g.restore()
+ }
+ return t=>{g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);roadTraffic(t,draw)}
+}
+let finishView;
+function plot(inMotion=false){
  const f=frame();if(!f||!f.w||!f.h)return;
+ f.inMotion=inMotion;
+ clearTimeout(finishView);
+ if(inMotion)finishView=setTimeout(()=>{if(f.viewport.isConnected&&mode==='map')plot()},125);
  let {viewport,w,h,m,xy,level}=f,layer=viewport.querySelector('.plan'),dpr=Math.min(devicePixelRatio,2);
  if(!flat){try{relief??=buildRelief();relief.render(f)}catch(err){console.warn('2D',err.message);flat=true;showMap();return}}
  else viewport.querySelector('.relief')?.remove();
  if(layer.width!==Math.round(w*dpr)||layer.height!==Math.round(h*dpr)){layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr)}
  let g=layer.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
- if(flat)paintPlan(g,f);
+ if(flat){
+  let base=viewport.querySelector('.plan-base');
+  if(!base){
+   base=document.createElement('canvas');base.className='plan-base';
+   base.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+   viewport.prepend(base)
+  }
+  if(base.width!==layer.width||base.height!==layer.height){base.width=layer.width;base.height=layer.height}
+  const key=[w,h,dpr,m,cam.x,cam.z,darkness()].join('/');
+  if(base.viewKey!==key){
+   const bg=base.getContext('2d');bg.setTransform(dpr,0,0,dpr,0,0);paintPlan(bg,f);base.viewKey=key
+  }
+  const p=terrain[hover>=0?hover:aim];
+  if(p){
+   const [x,y]=xy(p.x,p.z);g.save();g.translate(x,y);g.rotate(p.a);g.fillStyle='#eaa44fcc';
+   g.fillRect(-p.w*m/2,-p.l*m/2,p.w*m,p.l*m);g.restore()
+  }
+  trafficDraw=planTraffic(f,dpr);trafficDraw(trafficSeconds)
+ }else trafficDraw=relief.animate;
+ trafficView=viewport;scheduleTraffic();
  layer.hits=[];let occupied=[],bounds=viewport.getBoundingClientRect();
  const stage=viewport.querySelector('.map-stage');if(stage)stage.textContent=mapStops[level];
  const current=viewport.querySelector('.focus-address');if(current){current.hidden=aim<0||level!==3;if(!current.hidden){current.dataset.do='city:'+aim;current.textContent='Войти · '+city[aim].name}}
@@ -104,7 +176,7 @@ function plot(){
 function fly(x,z,power,angle=orbit,pitch=tilt){
  cancelAnimationFrame(panRAF);cancelAnimationFrame(flight);const start={...cam},ts=performance.now(),goal=legal(power,1,86),rot=orbit,from=tilt,delta=((angle-rot)%360+540)%360-180;
  function step(t){if(mode!=='map')return;let p=matchMedia('(prefers-reduced-motion: reduce)').matches?1:legal((t-ts)/525,0,1),k=p*p*(3-2*p);
- cam={x:start.x+(x-start.x)*k,z:start.z+(z-start.z)*k,power:start.power*Math.pow(goal/start.power,k)};orbit=rot+delta*k;tilt=from+(pitch-from)*k;plot();if(p<1)panRAF=requestAnimationFrame(step)}
+ cam={x:start.x+(x-start.x)*k,z:start.z+(z-start.z)*k,power:start.power*Math.pow(goal/start.power,k)};orbit=rot+delta*k;tilt=from+(pitch-from)*k;plot(p<1);if(p<1)panRAF=requestAnimationFrame(step)}
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)step(ts);else panRAF=requestAnimationFrame(step)
 }
 function cameraForLot(p){
@@ -152,7 +224,10 @@ function buildingAt(f,x,y){
 }
 function mapInput(){
  const layer=document.querySelector('.plan'),touches=new Map();
- let moved=false,last,down,scale0,anchor,active,queued=0;
+ let moved=false,last,down,scale0,anchor,active,queued=0,redraw=0;
+ function invalidate(){
+  if(!redraw)redraw=requestAnimationFrame(()=>{redraw=0;if(layer.isConnected)plot(true)})
+ }
  function pt(e){let r=layer.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
  function pick(x,y){
  let hit=layer.hits.slice().reverse().find(([a,b,w,h])=>x>=a&&x<=a+w&&y>=b&&y<=b+h);
@@ -171,11 +246,11 @@ function mapInput(){
  if(!touches.has(e.pointerId)){if(e.pointerType==='touch')return;
  cancelAnimationFrame(queued);queued=requestAnimationFrame(()=>{if(!layer.isConnected)return;let h=pick(x,y),next=h.startsWith('h')?+h.slice(1):-1;layer.style.cursor=h?'pointer':'grab';if(hover!==next){hover=next;plot()}});return}
  touches.set(e.pointerId,[x,y]);
- if(touches.size>1){cam.power=legal(scale0*distance(),1,86);let [u,v]=frame().world(...middle());cam.x=legal(cam.x+anchor[0]-u,-5,635);cam.z=legal(cam.z+anchor[1]-v,-5,506);moved=true;plot();return}
+ if(touches.size>1){cam.power=legal(scale0*distance(),1,86);let [u,v]=frame().world(...middle());cam.x=legal(cam.x+anchor[0]-u,-5,635);cam.z=legal(cam.z+anchor[1]-v,-5,506);moved=true;invalidate();return}
  if(!moved&&Math.hypot(x-down[0],y-down[1])<5)return;moved=true;hover=-1;
  if(active&&!flat){orbit+=(last[0]-x)*.31;tilt=legal(tilt+(y-last[1])*.27,31,77)}
  else{let f=frame(),a=f.world(...last),b=f.world(x,y);cam.x=legal(cam.x+a[0]-b[0],-5,635);cam.z=legal(cam.z+a[1]-b[1],-5,506)}
- last=[x,y];plot()
+ last=[x,y];invalidate()
  };
  layer.onpointerup=e=>{
  if(!touches.has(e.pointerId))return;touches.delete(e.pointerId);
@@ -184,7 +259,7 @@ function mapInput(){
  };
  layer.onpointercancel=()=>{touches.clear();moved=true};
  layer.onpointerleave=()=>{cancelAnimationFrame(queued);if(hover>=0){hover=-1;plot()}};
- layer.onwheel=e=>{e.preventDefault();e.stopPropagation();cancelAnimationFrame(panRAF);const [x,y]=pt(e),[a,b]=frame().world(x,y);cam.power=legal(cam.power*Math.exp(-legal(e.deltaY,-180,180)*.0027),1,86);let [u,v]=frame().world(x,y);cam.x=legal(cam.x+a-u,-5,635);cam.z=legal(cam.z+b-v,-5,506);plot()};
+ layer.onwheel=e=>{e.preventDefault();e.stopPropagation();cancelAnimationFrame(panRAF);const [x,y]=pt(e),[a,b]=frame().world(x,y);cam.power=legal(cam.power*Math.exp(-legal(e.deltaY,-180,180)*.0027),1,86);let [u,v]=frame().world(x,y);cam.x=legal(cam.x+a-u,-5,635);cam.z=legal(cam.z+b-v,-5,506);invalidate()};
  layer.oncontextmenu=e=>e.preventDefault()
 }
 function switchView(){const ref=frame(),sel=aim;flat=!flat;showMap();if(ref.level===3&&sel>=0)focusLot(sel);else if(ref.level===0)fly(centreX,centreZ,1,0,54)}

@@ -204,6 +204,7 @@ document.addEventListener('click',async e=>{
  case 'zoomout':zoomMap(-1);break;
  case 'center':cancelAnimationFrame(flight);orbit=0;tilt=54;aim=hover=-1;fly(centreX,centreZ,1);break;
  
+ case 'traffic':toggleTraffic();watch();break;
  case 'plane':switchView();break;
  case 'labels':labelsOn=!labelsOn;target.setAttribute('aria-pressed',String(labelsOn));hover=-1;plot();break;
  case 'north':glide(0,tilt);break;

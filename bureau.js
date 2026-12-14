@@ -31,7 +31,7 @@ function travel(id){
  if(id>71&&localIndex(id,current)<0&&Math.random()<.2&&!s.events.includes(id))s.events.push(id)
 }
 function atmosphere(){return '<div class="climate sky'+sky()+'"></div>'+btn('watch',icon('time',16)+' '+pad(hour())+':'+pad(clockTime()%60)+'　'+weather[sky()]+(s.timed&&!s.solved?'　<b class="timer">'+remaining()+'</b>':''),'watch')}
-function watch(){openModal(heading('Северинск · сутки '+(1+Math.floor(clockTime()/1440)),pad(hour())+':'+pad(clockTime()%60)+'　·　'+weather[sky()])+'<p>Поездки к новым адресам сдвигают городские часы. Время на отчёт отсчитывается отдельно.</p>'+[1,3,6,12].map(h=>btn('wait:'+h,icon('time',17)+'Пропустить '+h+' ч','entry')).join('')+btn('office','В кабинет','secondary wide'))}
+function watch(){openModal(heading('Северинск · сутки '+(1+Math.floor(clockTime()/1440)),pad(hour())+':'+pad(clockTime()%60)+'　·　'+weather[sky()])+'<p>Поездки к новым адресам сдвигают городские часы. Время на отчёт отсчитывается отдельно.</p>'+btn('traffic',trafficPaused?'Возобновить движение на карте':'Приостановить движение на карте','secondary wide')+[1,3,6,12].map(h=>btn('wait:'+h,icon('time',17)+'Пропустить '+h+' ч','entry')).join('')+btn('office','В кабинет','secondary wide'))}
 function opening(o){return '<div class="shift">'+icon('time',16)+(o.hours[1]===24?'Круглосуточно':pad(o.hours[0])+':00 – '+o.hours[1]+':00')+'　·　'+(onShift(o)?'На месте':'Вне смены')+'　·　☎ '+o.phone+'</div>'}
 const deskItems=[['threads','Доска','link',17,31],['close','Карта','map',50,31],['archive','Архив','folder',82,31],['phone','Телефон','person',18,70],['lab','Экспертиза','search',50,77],['tape','Кассета','sound',82,70]];
 function office(){
