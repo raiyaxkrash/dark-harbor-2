@@ -197,7 +197,7 @@ function mail(){
 document.addEventListener('click',e=>{if(e.target.closest('[data-do="mail"]'))mail()});
 let flight=0;
 function glide(angle,height){
- cancelAnimationFrame(panRAF);
+ stopWheel();cancelAnimationFrame(panRAF);
  cancelAnimationFrame(flight);const begin=performance.now(),from=orbit,above=tilt;
  const diff=((angle-from)%360+540)%360-180;
  const step=t=>{if(mode!=='map')return;let p=Math.min(1,(t-begin)/290),k=1-(1-p)**3;

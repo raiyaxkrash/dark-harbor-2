@@ -108,7 +108,8 @@ function planTraffic(f,dpr){
  }
  return t=>{g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);roadTraffic(t,draw)}
 }
-let finishView,lastGesture=-Infinity;
+let finishView,lastGesture=-Infinity,wheelRAF=0;
+function stopWheel(){cancelAnimationFrame(wheelRAF);wheelRAF=0}
 const labelWidths=new Map();
 document.fonts.ready.then(()=>{labelWidths.clear()});
 function plot(inMotion=false){
@@ -214,7 +215,7 @@ function plot(inMotion=false){
  const modeButton=viewport.querySelector('[data-do="plane"]');if(modeButton&&modeButton.textContent!==(flat?'3D':'2D'))modeButton.textContent=flat?'3D':'2D'
 }
 function fly(x,z,power,angle=orbit,pitch=tilt){
- cancelAnimationFrame(panRAF);cancelAnimationFrame(flight);const start={...cam},ts=performance.now(),goal=legal(power,1,86),rot=orbit,from=tilt,delta=((angle-rot)%360+540)%360-180;
+ stopWheel();cancelAnimationFrame(panRAF);cancelAnimationFrame(flight);const start={...cam},ts=performance.now(),goal=legal(power,1,86),rot=orbit,from=tilt,delta=((angle-rot)%360+540)%360-180;
  function step(t){if(mode!=='map')return;let p=matchMedia('(prefers-reduced-motion: reduce)').matches?1:legal((t-ts)/525,0,1),k=p*p*(3-2*p);
  cam={x:start.x+(x-start.x)*k,z:start.z+(z-start.z)*k,power:start.power*Math.pow(goal/start.power,k)};orbit=rot+delta*k;tilt=from+(pitch-from)*k;plot(p<1);if(p<1)panRAF=requestAnimationFrame(step)}
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)step(ts);else panRAF=requestAnimationFrame(step)
@@ -235,7 +236,7 @@ function focusLot(id,zoom=true){
  fly(p.x-up*Math.sin(angle*Math.PI/180),p.z-up*Math.cos(angle*Math.PI/180),zoom?scale/f.m*cam.power:cam.power,angle,flat?54:tilt)
 }
 function locate(id){closeModal();focusLot(id)}
-function districtZoom(i){closeModal();hover=aim=-1;let p=districtCentre(i),f=frame();fly(p.x,p.z-(flat?0:altitude(p.x,p.z)*.72),legal(Math.min(f.w/133,f.h/107),2.6,5.48)/f.m*cam.power,0,53)}
+function districtZoom(i){closeModal();hover=aim=-1;let p=districtCentre(i),f=frame();fly(p.x,p.z-(flat?0:altitude(p.x,p.z)*.72),legal(Math.min(f.w/133,f.h/107),2.6,5.48)/f.m*cam.power,0,54)}
 function zoomMap(dir){
  const f=frame();let values=[1,legal(Math.min(f.w/133,f.h/107),2.6,5.48)/f.m*cam.power,10.6/f.m*cam.power,Math.min(36,Math.max(21,f.w/18))/f.m*cam.power];
  let level=legal(f.level+dir,0,3);
@@ -263,6 +264,7 @@ function buildingAt(f,x,y){
  return best>=0?best:near
 }
 function mapInput(){
+ stopWheel();
  const layer=document.querySelector('.plan'),touches=new Map();
  let moved=false,last,down,scale0,anchor,active,queued=0,redraw=0;
  function invalidate(){
@@ -277,13 +279,13 @@ function mapInput(){
  function middle(){let [a,b]=[...touches.values()];return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
  function distance(){let [a,b]=[...touches.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])}
  layer.onpointerdown=e=>{
- e.stopPropagation();cancelAnimationFrame(panRAF);cancelAnimationFrame(queued);touches.set(e.pointerId,pt(e));layer.setPointerCapture(e.pointerId);
+ e.stopPropagation();stopWheel();cancelAnimationFrame(flight);cancelAnimationFrame(panRAF);cancelAnimationFrame(queued);touches.set(e.pointerId,pt(e));layer.setPointerCapture(e.pointerId);
  active=e.button===2||e.shiftKey;last=down=pt(e);moved=touches.size>1;
  if(moved){scale0=cam.power/Math.max(1,distance());anchor=frame().world(...middle())}
  };
  layer.onpointermove=e=>{
  const [x,y]=pt(e);
- if(!touches.has(e.pointerId)){if(e.pointerType==='touch')return;
+ if(!touches.has(e.pointerId)){if(e.pointerType==='touch'||wheelRAF||redraw)return;
  cancelAnimationFrame(queued);queued=requestAnimationFrame(()=>{if(!layer.isConnected)return;let h=pick(x,y),next=h.startsWith('h')?+h.slice(1):-1;layer.style.cursor=h?'pointer':'grab';if(hover!==next){hover=next;plot()}});return}
  touches.set(e.pointerId,[x,y]);
  if(touches.size>1){cam.power=legal(scale0*distance(),1,86);let [u,v]=frame().world(...middle());cam.x=legal(cam.x+anchor[0]-u,-5,635);cam.z=legal(cam.z+anchor[1]-v,-5,506);moved=true;invalidate();return}
@@ -299,7 +301,29 @@ function mapInput(){
  };
  layer.onpointercancel=()=>{touches.clear();moved=true};
  layer.onpointerleave=()=>{cancelAnimationFrame(queued);if(hover>=0){hover=-1;plot()}};
- layer.onwheel=e=>{e.preventDefault();e.stopPropagation();cancelAnimationFrame(panRAF);const [x,y]=pt(e),[a,b]=frame().world(x,y);cam.power=legal(cam.power*Math.exp(-legal(e.deltaY,-180,180)*.0027),1,86);let [u,v]=frame().world(x,y);cam.x=legal(cam.x+a-u,-5,635);cam.z=legal(cam.z+b-v,-5,506);invalidate()};
+ // Accumulate notches in logarithmic scale. A burst of wheel events
+ // changes one target rather than scheduling competing camera animations.
+ let wheelGoal,wheelPoint,wheelTime;
+ function wheelFrame(now){
+  wheelRAF=0;
+  if(!layer.isConnected||mode!=='map'||dlg.open)return;
+  const f=frame(),[x,y]=wheelPoint,[a,b]=f.world(x,y);
+  const delta=Math.log(wheelGoal/cam.power),dt=legal(now-wheelTime,8,50);
+  const snap=Math.abs(delta)<.002||matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const k=snap?1:1-Math.exp(-dt/38);
+  const ratio=Math.exp(delta*k);
+  cam.power=snap?wheelGoal:cam.power*ratio;
+  cam.x=legal(a+(cam.x-a)/ratio,-5,635);cam.z=legal(b+(cam.z-b)/ratio,-5,506);
+  wheelTime=now;plot(true);
+  if(!snap)wheelRAF=requestAnimationFrame(wheelFrame)
+ }
+ layer.onwheel=e=>{
+  e.preventDefault();e.stopPropagation();cancelAnimationFrame(panRAF);cancelAnimationFrame(flight);cancelAnimationFrame(queued);
+  const units=e.deltaMode===1?16:e.deltaMode===2?layer.clientHeight:1;
+  wheelPoint=pt(e);hover=-1;
+  if(!wheelRAF){wheelTime=performance.now()-16;wheelGoal=cam.power;wheelRAF=requestAnimationFrame(wheelFrame)}
+  wheelGoal=legal(wheelGoal*Math.exp(-legal(e.deltaY*units,-180,180)*.0027),1,86)
+ };
  layer.oncontextmenu=e=>e.preventDefault()
 }
 function switchView(){const ref=frame(),sel=aim;flat=!flat;showMap();if(ref.level===3&&sel>=0)focusLot(sel);else if(ref.level===0)fly(centreX,centreZ,1,0,54)}

@@ -200,6 +200,11 @@ function buildRelief(){
   if(j%5===1){add(x,y+2.07,z,3.63,.18,1.48,0x2a565a,cube,a);add(x,y+1,z,3.51,2,.19,0x546664,cube,a);add(x,y+.6,z,3,.18,.83,0x8c633e,cube,a)}
   add(x,y+1.29,z,.092,2.62,.092,0x423e37);add(x,y+2.66,z,.25,.32,.25,0xffcd86,ball,0,lit)
  }
+ lod=2;owner=-1;
+ const closeup=streetDetail(T,scene,{cube,mat,lit},add,renderer,()=>{
+  signature='';snapshot=null;
+  if(!flat&&mode==='map'&&renderer.domElement.isConnected)plot()
+ });
  // Keep each material in one draw call. Repack only when a cell enters
  // or leaves the frustum, never on a traffic frame or a pointer highlight.
  const batches=[],frustum=new T.Frustum(),clip=new T.Matrix4();
@@ -217,7 +222,7 @@ function buildRelief(){
  function cullCity(m){
   frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
   for(const {mesh,cells,lod} of batches){
-   if(lod&&m<(mobile?3:2.08)){mesh.visible=false;continue}
+   if(lod&&m<(lod===2?9:mobile?3:2.08)){mesh.visible=false;continue}
    let changed=false;
    for(const cell of cells){
     const inside=frustum.intersectsBox(cell.bounds);
@@ -247,17 +252,20 @@ function buildRelief(){
  // WebGL 1 keeps the original single-pass scene.
  const cached=renderer.capabilities.isWebGL2,live=cached?new T.Scene():scene;
  const light= cached?sun.clone():sun,skyLight=cached?ambient.clone():ambient;
- let backdrop,snapshot;
+ let backdrop,snapshot,fullView,gestureView;
+ const picture={value:null},surfaceDepth={value:null};
  const sampleOrigin=new T.Vector2(),sampleScale={value:1},depthShift={value:0};
  if(cached){
   live.add(light,skyLight);
-  backdrop=new T.WebGLRenderTarget(1,1,{
+  const makeTarget=samples=>new T.WebGLRenderTarget(1,1,{
    colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),
    minFilter:T.LinearFilter,magFilter:T.LinearFilter,
-   samples:Math.min(mobile?2:4,renderer.capabilities.maxSamples)
+   samples
   });
+  fullView=makeTarget(Math.min(mobile?2:4,renderer.capabilities.maxSamples));
+  gestureView=makeTarget(0);
   const restore=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
-   uniforms:{picture:{value:backdrop.texture},surfaceDepth:{value:backdrop.depthTexture},
+   uniforms:{picture,surfaceDepth,
     sampleOrigin:{value:sampleOrigin},sampleScale,depthShift},
    vertexShader:'void main(){gl_Position=vec4(position.xy,0.,1.);}',
    fragmentShader:`uniform sampler2D picture;
@@ -343,7 +351,7 @@ function buildRelief(){
    }
   }
  }
- const closeup=streetDetail(T,scene,{cube,cyl,mat,lit});
+
  let pointer=-1,signature='',hadMotion=false,detailPending=false;
  // A separate depth-tested highlight keeps pointer motion out of the city cache.
  const highlight=new T.Group(),amber=new T.MeshLambertMaterial({
@@ -376,10 +384,11 @@ function buildRelief(){
   const ratio=b.m/f.m,dx=cam.x-b.x,dz=cam.z-b.z;
   if(ratio<.81||ratio>1.17||(b.m>=9)!==(f.m>=9)||(b.m>=(mobile?3:2.08))!==(f.m>=(mobile?3:2.08)))return false;
   const along=dx*f.si+dz*f.co;
-  const u=(backdrop.width-canvas.width*ratio)/2+(dx*f.co-dz*f.si)*b.m*b.width/f.w;
-  const v=(backdrop.height-canvas.height*ratio)/2-along*f.se*b.m*b.height/f.h;
-  if(u<0||v<0||u+canvas.width*ratio>backdrop.width||v+canvas.height*ratio>backdrop.height)return false;
-  sampleOrigin.set(u,v);sampleScale.value=ratio;depthShift.value=along*f.ce/(camera.far-camera.near);
+  const scale=ratio*b.density;
+  const u=(backdrop.width-canvas.width*scale)/2+(dx*f.co-dz*f.si)*b.m*b.width/f.w*b.density;
+  const v=(backdrop.height-canvas.height*scale)/2-along*f.se*b.m*b.height/f.h*b.density;
+  if(u<0||v<0||u+canvas.width*scale>backdrop.width||v+canvas.height*scale>backdrop.height)return false;
+  sampleOrigin.set(u,v);sampleScale.value=scale;depthShift.value=along*f.ce/(camera.far-camera.near);
   return true
  }
  function render(f){
@@ -391,7 +400,7 @@ function buildRelief(){
   if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio()))renderer.setSize(w,h,false);
   night=darkness();
   const key=[w,h,orbit,tilt,cam.x,cam.z,m,night].join('/');
-  const changed=signature!==key||(detailPending&&!f.inMotion);
+  const changed=!attached||signature!==key||(detailPending&&!f.inMotion);
   if(changed){
    sun.intensity=light.intensity=2.19-night*1.33;ambient.intensity=skyLight.intensity=1.69-night*.67;
    earth.color.setRGB(.96-night*.61,.94-night*.51,.92-night*.37);
@@ -407,25 +416,34 @@ function buildRelief(){
    // turning and rebuild the background only on the final camera pose.
    const target=turning?scene:live;
    if(actors.parent!==target)target.add(actors);
+   const preparing=closeup(f,earth);
    if(turning){
-    closeup(f,earth);detailPending=true;
+    detailPending=true;
     project(halfW,halfH);cullCity(m)
    }else if(cached&&reuse(f,canvas))detailPending=true;
    else{
-    detailPending=closeup(f,earth);
+    detailPending=preparing||f.inMotion;
     if(cached){
-     // Bound extra GPU storage on high DPI and very large displays.
+     // A cache miss during a gesture uses a small single-sample target.
+     // Keep the full resolution target allocated for the final still frame.
+     backdrop=f.inMotion?gestureView:fullView;
      const limit=renderer.capabilities.maxTextureSize;
-     const budget=Math.min(1,1000000/(canvas.width*canvas.height));
-     const px=Math.max(0,Math.floor(Math.min(128*budget,canvas.width*.18,(limit-canvas.width)/2)));
-     const py=Math.max(0,Math.floor(Math.min(92*budget,canvas.height*.15,(limit-canvas.height)/2)));
-     backdrop.setSize(canvas.width+px*2,canvas.height+py*2);
-     project(halfW*backdrop.width/canvas.width,halfH*backdrop.height/canvas.height);
+     const area=canvas.width*canvas.height;
+     const density=f.inMotion?Math.min(.88,Math.sqrt(600000/area)):1;
+     const budget=Math.min(1,1000000/area);
+     const px=f.inMotion?Math.min(190,canvas.width*.32):Math.floor(Math.min(128*budget,canvas.width*.18));
+     const py=f.inMotion?Math.min(135,canvas.height*.27):Math.floor(Math.min(92*budget,canvas.height*.15));
+     const width=Math.min(limit,Math.ceil((canvas.width+px*2)*density));
+     const height=Math.min(limit,Math.ceil((canvas.height+py*2)*density));
+     backdrop.setSize(width,height);
+     project(halfW*width/(canvas.width*density),halfH*height/(canvas.height*density));
      cullCity(m);
      renderer.setRenderTarget(backdrop);
      try{renderer.render(scene,camera)}finally{renderer.setRenderTarget(null)}
-     sampleOrigin.set(px,py);sampleScale.value=1;depthShift.value=0;
-     snapshot={w,h,width:canvas.width,height:canvas.height,x:cam.x,z:cam.z,m,angle:orbit,pitch:tilt,night}
+     picture.value=backdrop.texture;surfaceDepth.value=backdrop.depthTexture;
+     sampleOrigin.set((width-canvas.width*density)/2,(height-canvas.height*density)/2);
+     sampleScale.value=density;depthShift.value=0;
+     snapshot={w,h,density,width:canvas.width,height:canvas.height,x:cam.x,z:cam.z,m,angle:orbit,pitch:tilt,night}
     }else{project(halfW,halfH);cullCity(m)}
    }
    if(cached&&!turning)project(halfW,halfH);

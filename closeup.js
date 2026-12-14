@@ -1,47 +1,33 @@
 'use strict';
-// Extra geometry is rebuilt for the immediate neighbourhood only.
-function streetDetail(T,scene,materials){
- const {cube,cyl,mat,lit}=materials, signPlane=new T.PlaneGeometry(1,1);
- const g=new T.Group();scene.add(g);
- const signs=new Map(),tmp=new T.Object3D(),color=new T.Color();
- function sign(o,w){
-  const cv=document.createElement('canvas');cv.width=512;cv.height=96;
-  const c=cv.getContext('2d'),desc=o.name.replace('Дом семьи ','Дом ').toUpperCase();
-  c.fillStyle=['#773321','#1a3838','#242c32','#773f2e'][o.id%4];c.fillRect(0,0,512,96);
-  c.strokeStyle='#d2b279';c.lineWidth=4;c.strokeRect(5,5,502,86);
-  c.font='bold 54px Arial';c.fillStyle='#ffebbb';c.textAlign='center';c.textBaseline='middle';c.fillText(desc,256,51,476);
-  const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;
-  const plate=new T.Mesh(signPlane,new T.MeshBasicMaterial({map:texture}));
-  plate.scale.set(w,Math.max(.39,w*.19),1);return plate
- }
- let region='',paint,localGround;
- function populate(f){
-  g.visible=f.m>=9;if(!g.visible)return;
-  const x=Math.round(cam.x/28)*28,z=Math.round(cam.z/28)*28;
-  if(region===x+'/'+z)return;
-  // Keep the existing neighbourhood during a gesture. A settled camera
-  // builds one detailed ground texture instead of one per crossed block.
-  if(f.inMotion)return true;
-  region=x+'/'+z;
-  for(let m of g.children){if(m.isInstancedMesh)m.dispose();if(m===localGround){m.geometry.dispose();m.material.map.dispose();m.material.dispose()}}
-  g.clear();
-  const batches=new Map(),size=196;
-  let cv=paintLand({x:x-size/2,z:z-size/2,w:size,h:size},innerWidth<600?9:14);
-  let tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;
-  let floor=new T.PlaneGeometry(size,size,67,67);floor.rotateX(-Math.PI/2);floor.translate(x,0,z);
-  const pos=floor.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))+.049);
-  paint=new T.MeshBasicMaterial({map:tex,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
-  localGround=new T.Mesh(floor,paint);g.add(localGround);
-  const keep=new Set();
-  for(let p of terrain){
-   if(Math.abs(p.x-x)>82||Math.abs(p.z-z)>82)continue;
+// A single off-thread painter serves both the hosted and self-contained game.
+// Only map data is sent, never the case files or the player's state.
+function streetPainter(){
+ if(!window.Worker||!window.OffscreenCanvas||!OffscreenCanvas.prototype.transferToImageBitmap)return null;
+ const source=[seeded,noiseStream,paintLand].map(fn=>fn.toString()).join('\n')+`
+ let survey,terrain,piers,city;
+ onmessage=({data})=>{
+  if(data.survey){({survey,terrain,piers,city}=data);return}
+  const {box,scale,key}=data;
+  const image=paintLand(box,scale,new OffscreenCanvas(1,1)).transferToImageBitmap();
+  postMessage({key,box,image},[image])
+ };`;
+ const url=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));
+ try{
+  const worker=new Worker(url);
+  worker.postMessage({survey,piers,terrain:terrain.map(({id,x,z,w,l,a,h,type})=>({id,x,z,w,l,a,h,type:{industrial:type.industrial}})),city:city.map(({district})=>({district}))});
+  return worker
+ }finally{URL.revokeObjectURL(url)}
+}
+function streetDetail(T,scene,{cube,mat,lit},add,renderer,redraw){
+ const signPlane=new T.PlaneGeometry(1,1),plates=[],signs=new Map(),tiles=new Map();
+ const details=new T.Group();scene.add(details);
+ // Bake the fine geometry once into the city's existing spatial batches.
+ // Returning to a block no longer allocates thousands of matrices and buffers.
+ for(const p of terrain){
    const {w,l,h,a,ground:y,type,id}=p,{feature:k,n}=type,C=Math.cos(a),S=Math.sin(a),b=l/2;
-   const block=Math.floor(x/36)+'/'+Math.floor(z/36);
    const X=(u,v)=>p.x+u*C-v*S,Z=(u,v)=>p.z+u*S+v*C;
    function part(u,t,v,W,H,D,col,shape=cube,material=mat,ang=0){
-    const key=shape.id+':'+material.id+':'+block;if(!batches.has(key))batches.set(key,{shape,material,items:[]});
-    tmp.position.set(X(u,v),y+t,Z(u,v));tmp.rotation.set(0,-a-ang,0);tmp.scale.set(W,H,D);tmp.updateMatrix();
-    batches.get(key).items.push([tmp.matrix.clone(),col])
+    add(X(u,v),y+t,Z(u,v),W,H,D,col,shape,a+ang,material)
    }
    let cols=Math.max(3,Math.floor(w/1.26));if(cols%2===0)cols++;
    const cream=0xcab896,ink=0x342f29,sill=0x9e927e;
@@ -71,8 +57,8 @@ function streetDetail(T,scene,materials){
    }
    let offset=['bank','theatre','hall','columns','museum','academy'].includes(k)?1.06:k==='station'?1.04:k==='hospital'||k==='clinic'?1.55:.46;
    if(!['tank','wind','church','chapel','beacon','clock','circus'].includes(k)){
-    let W=Math.min(4.24,w*.88),value=signs.get(id);if(!value){value=sign(city[id],W);signs.set(id,value)}keep.add(id);
-    let pos=b+offset;value.position.set(X(0,pos),y+(k==='station'?2.31:k==='hospital'||k==='clinic'?2.68:Math.min(h+.35,2.14)),Z(0,pos));value.rotation.y=-a;g.add(value);
+    const W=Math.min(4.24,w*.88),pos=b+offset;
+    plates.push({id,w:W,x:X(0,pos),z:Z(0,pos),y:y+(k==='station'?2.31:k==='hospital'||k==='clinic'?2.68:Math.min(h+.35,2.14)),a});
     part(0,Math.min(h+.3,2.13),pos-.046,W,.48,.073,0x3e3022)
    }
    if(k==='station'){
@@ -102,10 +88,123 @@ function streetDetail(T,scene,materials){
     if(k==='hospital'){part(u,1.39,v,.47,.24,.25,0x327599,cube,lit);part(u,.56,v+.61,2.46,.17,.028,0xa43024)}
    }
   }
-  for(let [id,m] of signs)if(!keep.has(id)){m.material.map.dispose();m.material.dispose();signs.delete(id)}
-  for(let {shape,material,items} of batches.values()){
-   const m=new T.InstancedMesh(shape,material,items.length);items.forEach(([matrix,col],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,color.set(col))});g.add(m)
+ function sign(o,w){
+  const cv=document.createElement('canvas');cv.width=512;cv.height=96;
+  const c=cv.getContext('2d',{willReadFrequently:true}),desc=o.name.replace('Дом семьи ','Дом ').toUpperCase();
+  c.fillStyle=['#773321','#1a3838','#242c32','#773f2e'][o.id%4];c.fillRect(0,0,512,96);
+  c.strokeStyle='#d2b279';c.lineWidth=4;c.strokeRect(5,5,502,86);
+  c.font='bold 54px Arial';c.fillStyle='#ffebbb';c.textAlign='center';c.textBaseline='middle';c.fillText(desc,256,51,476);
+  const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;
+  const plate=new T.Mesh(signPlane,new T.MeshBasicMaterial({map:texture}));
+  plate.scale.set(w,Math.max(.39,w*.19),1);return plate
+ }
+ // Keep a small, reusable working set. Only one bitmap can be in flight.
+ const mobile=matchMedia('(pointer:coarse)').matches||innerWidth<600;
+ const size=56,scale=mobile?9:14,capacity=mobile?12:16;
+ let worker,waiting=false,ready=null,scheduled=0,dirty=false,paused=true;
+ const wantedSigns=new Set(),tint=new T.Color();
+ let wanted=new Set(),order=[],queue=[],signsPending=false;
+ function release(key,mesh,cache){
+  details.remove(mesh);
+  if(cache===tiles){mesh.geometry.dispose();mesh.material.map.image.close()}
+  mesh.material.map.dispose();mesh.material.dispose();cache.delete(key)
+ }
+ function trim(cache,limit,keep){
+  for(const [key,mesh] of cache){
+   if(cache.size<=limit)break;
+   if(!keep.has(key))release(key,mesh,cache)
   }
  }
- return (f,earth)=>{const pending=populate(f);if(paint)paint.color.copy(earth.color);return !!pending}
+ function resume(){
+  if(!scheduled&&!paused)scheduled=requestAnimationFrame(pump)
+ }
+ function disable(){
+  worker?.terminate();worker=null;waiting=false;order=[];resume()
+ }
+ function start(){
+  try{worker=streetPainter()}catch{worker=null}
+  if(!worker)return;
+  worker.onerror=disable;
+  worker.onmessage=({data})=>{
+   waiting=false;
+   if(!wanted.has(data.key)||!details.visible){data.image.close()}
+   else ready=data;
+   resume()
+  }
+ }
+ function loadTile({box,image,key}){
+  const texture=new T.Texture(image);texture.colorSpace=T.SRGBColorSpace;
+  texture.flipY=false;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;texture.needsUpdate=true;
+  const floor=new T.PlaneGeometry(size,size,20,20);
+  floor.rotateX(-Math.PI/2);floor.translate(box.x+size/2,0,box.z+size/2);
+  const pos=floor.attributes.position;
+  for(let i=0;i<pos.count;i++)pos.setY(i,altitude(pos.getX(i),pos.getZ(i))+.049);
+  const paint=new T.MeshBasicMaterial({map:texture,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  paint.color.copy(tint);
+  const mesh=new T.Mesh(floor,paint);mesh.name="street-ground-"+key;
+  renderer.initTexture(texture);tiles.set(key,mesh);details.add(mesh);
+  trim(tiles,capacity,wanted)
+ }
+ function pump(){
+  scheduled=0;
+  if(paused||flat||mode!=='map'||document.hidden||!renderer.domElement.isConnected)return;
+  if(ready){
+   if(wanted.has(ready.key))loadTile(ready);else ready.image.close();
+   ready=null;dirty=true
+  }
+  if(worker&&!waiting){
+   while(order.length){
+    const job=order.shift();if(tiles.has(job.key))continue;
+    waiting=true;worker.postMessage(job);break
+   }
+  }
+  // Limit text rasterisation and GPU uploads to a few signs per frame.
+  const startTime=performance.now();
+  for(let i=0;i<4&&queue.length&&performance.now()-startTime<2;i++){
+   const p=queue.shift(),mesh=sign(city[p.id],p.w);
+   mesh.name="street-sign-"+p.id;mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=-p.a;
+   renderer.initTexture(mesh.material.map);signs.set(p.id,mesh);details.add(mesh);dirty=true
+  }
+  trim(signs,96,wantedSigns);
+  if(queue.length){resume();return}
+  if(dirty&&(!waiting||signsPending)){
+   signsPending=false;dirty=false;redraw()
+  }
+ }
+ function update(f,earth){
+  paused=f.inMotion||f.m<9;
+  details.visible=f.m>=9;
+  if(!details.visible){wanted.clear();ready?.image.close();ready=null;return false}
+  tint.copy(earth.color);
+  for(const mesh of tiles.values())mesh.material.color.copy(tint);
+  if(paused)return true;
+  if(worker===undefined)start();
+  const candidates=[],radius=(Math.abs(f.si)+Math.abs(f.co))*size/2;
+  const marginX=radius+1,marginY=radius*f.se+7*f.ce+1;
+  if(worker)for(let x=Math.floor(cam.x/size)-4;x<=Math.floor(cam.x/size)+4;x++){
+   for(let z=Math.floor(cam.z/size)-4;z<=Math.floor(cam.z/size)+4;z++){
+    const u=(x+.5)*size,v=(z+.5)*size,[a,b]=f.xy(u,v,altitude(u,v));
+    if(Math.abs(a-f.w/2)>f.w/2+marginX*f.m||Math.abs(b-f.h/2)>f.h/2+marginY*f.m)continue;
+    candidates.push({key:x+'/'+z,box:{x:x*size,z:z*size,w:size,h:size},scale,dist:(u-cam.x)**2+(v-cam.z)**2})
+   }
+  }
+  order=candidates.sort((a,b)=>a.dist-b.dist).slice(0,capacity).filter(item=>!tiles.has(item.key));
+  wanted=new Set(candidates.slice(0,capacity).map(item=>item.key));
+  for(const [key,mesh] of tiles)mesh.visible=wanted.has(key);
+  wantedSigns.clear();queue=[];
+  for(const p of plates){
+   const [u,v]=f.xy(p.x,p.z,p.y);
+   if(Math.cos(p.a)*f.co-Math.sin(p.a)*f.si<=0||u<-4*f.m||v<-4*f.m||u>f.w+4*f.m||v>f.h+4*f.m)continue;
+   wantedSigns.add(p.id);
+   if(!signs.has(p.id))queue.push(p)
+  }
+  for(const [id,mesh] of signs)mesh.visible=wantedSigns.has(id);
+  const dist=p=>p.id===aim?-1:(p.x-cam.x)**2+(p.z-cam.z)**2;
+  queue.sort((a,b)=>dist(a)-dist(b));
+  signsPending=queue.length>0;
+  if(queue.length||order.length||ready||dirty)resume();
+  return false
+ }
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()});
+ return update
 }

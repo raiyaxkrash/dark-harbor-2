@@ -50,11 +50,13 @@ function roadTraffic(t,draw){
 }
 const piers=[[231,438,1.14,18],[221,439,1.18,19],[208,438,1.18,14],[244,416,.36,20],[227,398,-.15,18],[405,406,2.1,18],[410,407,2.1,22],[415,408,2.1,20],[496,461,1.3,12],[483,461,1.3,17],[333,339,1.1,13]];
 let groundBitmap;
-function paintLand(box=mapBox,scale=0){
+function paintLand(box=mapBox,scale=0,output=null){
  if(!scale&&groundBitmap)return groundBitmap;
- const cv=document.createElement('canvas'),s=scale||(Math.min(innerWidth,innerHeight)<520?3.5:4.65);
+ const cv=output||document.createElement('canvas'),s=scale||(Math.min(innerWidth,innerHeight)<520?3.5:4.65);
  cv.width=box.w*s;cv.height=box.h*s;
  const g=cv.getContext('2d'),rand=seeded(88573),pi=Math.PI;
+ // ImageBitmap uploads ignore WebGL's flipY flag.
+ if(output){g.translate(0,cv.height);g.scale(1,-1)}
  g.scale(s,s);g.translate(-box.x,-box.z);g.lineJoin=g.lineCap='round';
  function poly(a,close=true){let p=new Path2D();for(let [x,z] of a)p.lineTo(x,z);if(close)p.closePath();return p}
  function line(p,c,w,dash=[]){g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash);g.stroke(p);g.setLineDash([])}
