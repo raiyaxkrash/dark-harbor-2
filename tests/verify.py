@@ -14,6 +14,7 @@ with sync_playwright() as pw:
  p=page(b)
  p.goto((root/'index.html').as_uri())
  p.evaluate('flat=true')
+ p.locator('[data-do="style:city"]').click()
  assert p.evaluate("cases.length")== (9 if one else 27)
  for n in range(9 if one else 27):
   result=p.evaluate("""n=>{

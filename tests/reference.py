@@ -10,7 +10,7 @@ with sync_playwright() as pw:
  p.goto((root/'index.html').as_uri())
  def click(a):p.locator('[data-do="'+a+'"]:visible').last.click()
  def snap(n):p.wait_for_timeout(200);p.screenshot(path=str(root/'tests'/('open-'+n+'.jpg')),quality=82)
- click('overview');click('open:9');click('rank:3');click('start')
+ click('style:city');click('overview');click('open:9');click('rank:3');click('start')
  print(p.evaluate('[c.people.length,c.profiles.length,c.places.length,docs().length,c.facts.length,c.charges.length,city.length,flat]'),flush=True)
  snap('map');click('areas');click('district:1');snap('district')
  p.evaluate('locate(108)');p.wait_for_timeout(250)

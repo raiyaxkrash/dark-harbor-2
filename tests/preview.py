@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  def shot(a):
   p.wait_for_timeout(350)
   p.screenshot(path=str(ROOT/'tests'/(a+'.jpg')),quality=84)
- shot('home')
+ shot('home');click('style:city')
  one=p.evaluate('firstEdition')
  for k in range(0 if one else 3):click('next')
  shot('season')

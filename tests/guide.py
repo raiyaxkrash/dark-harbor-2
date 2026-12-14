@@ -19,7 +19,7 @@ with sync_playwright() as pw:
             if mobile: target.tap()
             else: target.click()
             assert page.evaluate("""()=>!dlg.open||dlg.querySelector('.modal-body').scrollWidth<=dlg.querySelector('.modal-body').clientWidth+1"""),action
-        click('overview');click('open:0');click('start')
+        click('style:city');click('overview');click('open:0');click('start')
         click('plan')
         assert page.evaluate("caseWork().refs.length===0&&!dlg.querySelector('[data-do^=\"follow:\"]')")
         click('place:0');click('doc:stops');click('turn')

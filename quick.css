@@ -1,0 +1,96 @@
+.game-modes{display:flex;gap:3px;padding:4px;width:max-content;background:#100f0ecc;border:1px solid #e6c6944f;border-radius:6px;margin:0 0 18px}
+.game-modes button{min-height:40px;padding:7px 17px;border-radius:3px;color:#e3d6c6;font-size:14px;font-weight:550}
+.game-modes button[aria-pressed=true]{color:#241a10;background:#e6b781}
+.game-modes button:hover:not([aria-pressed=true]){background:#ffffff14}
+.quick-game{min-height:100svh;background:radial-gradient(ellipse at 30% 14%,#3b3024,transparent 58%),linear-gradient(125deg,#191916,#100f0e 74%);padding:0 4vw 4vh}
+.quick-head,.quick-spread{width:min(1070px,100%);margin:auto}
+.quick-head{padding:21px 0 22px;gap:12px;border-bottom:1px solid var(--line);margin-bottom:clamp(20px,5vh,65px)}
+.quick-head strong{font:500 21px Oswald;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quick-head .textbtn{min-height:40px}
+.quick-spread{display:grid;grid-template-columns:42% 58%;border:1px solid #d5b18445;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,#302b24,#1c1c19 85%);box-shadow:0 20px 70px #0006}
+.quick-cover{position:relative;isolation:isolate;overflow:hidden;min-height:490px;background:#151411}
+.quick-cover .art{z-index:-2}
+.quick-cover .art.newart{width:205%;left:-52%}
+.quick-cover:after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,#100c0814 0%,transparent 42%,#0e0d0ad9 95%),linear-gradient(90deg,transparent 80%,#17141155);z-index:-1}
+.quick-caption{position:absolute;bottom:32px;left:8%;width:85%;color:#fbefd8}
+.quick-caption span,.quick-progress small,.quick-prompt,.quick-stamp{font-size:11px;font-weight:650;letter-spacing:1.55px;text-transform:uppercase;color:#eac18b}
+.quick-caption h1{font:550 clamp(34px,3.8vw,54px)/1.14 Oswald;margin:9px 0 4px;overflow-wrap:anywhere}
+.quick-content{padding:clamp(24px,3.1vw,48px);display:flex;flex-direction:column;justify-content:center;min-width:0}
+.quick-progress{display:flex;align-items:center;gap:6px}
+.quick-progress small{margin-right:8px}
+.quick-progress i{width:25px;height:3px;border-radius:2px;background:#544735}
+.quick-progress .lit{background:#e8b47d}
+.quick-game h2{font:550 clamp(27px,2.4vw,36px)/1.2 Oswald;margin:13px 0}
+.quick-story,.quick-end p{font-size:17px;line-height:1.52;color:#ede4d8;margin:0}
+.quick-prompt{margin:24px 0 10px;letter-spacing:1.2px}
+.quick-evidence,.quick-choices{display:grid;gap:9px}
+.quick-clue,.quick-option{display:flex;align-items:center;text-align:left;width:100%;gap:13px;padding:13px 15px;border-radius:5px;border:1px solid #c6a57555;justify-content:flex-start}
+.quick-clue.sealed{font-weight:550;background:#382d20;min-height:72px;color:#ffe7c2}
+.quick-clue.sealed:hover{background:#4a3925;border-color:#e7b679}
+.quick-clue.sealed>svg{margin-left:auto;color:#e6b781}
+.quick-seal,.quick-clue .portrait{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:50%}
+.quick-seal{color:#e6b981;background:#201b16;border:1px solid #be93614d}
+.quick-clue.opened{background:#171714a6;border-color:#d6be9729;align-items:flex-start}
+.quick-clue.opened small{display:flex;gap:6px;align-items:center;color:#d9bd92;font-weight:550;font-size:13px}
+.quick-clue.opened small svg{color:#a6c1a0}
+.quick-clue p{font-size:15px;line-height:1.5;margin:4px 0 0;color:#e1dcd3}
+.quick-choices{margin-top:22px;scroll-margin-bottom:18px}
+.quick-choices h3{margin:0 0 4px;font-size:19px;line-height:1.3}
+.quick-option{font-weight:600;min-height:48px;color:#261c12;background:#e6b982;border-color:transparent}
+.quick-option:hover:not(:disabled){background:#f8cc94}
+.quick-option:disabled{background:#3a3129;color:#dbc7b2}
+.retry{border-left:2px solid #df9169;color:#f2c8a9;padding:5px 12px;font-size:15px}
+.quick-stamp{display:inline-flex;align-items:center;gap:9px;color:#b8d2ae;border:1px solid #a1b9958c;padding:7px 12px;border-radius:3px;transform:rotate(-2deg);margin:0 0 8px}
+.quick-end .primary{margin:24px 0 10px;white-space:normal;min-height:50px}
+.quick-links{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.quick-links button{min-height:44px}
+@media(prefers-reduced-motion:no-preference){
+ .quick-content.arrive,.quick-choices,.quick-clue.opened{animation:quick-in .22s ease-out}
+ @keyframes quick-in{from{opacity:.35;transform:translateY(4px)}to{opacity:1;transform:none}}
+}
+@media(max-width:850px){
+ .quick-game{padding:0 0 25px}
+ .quick-head{width:92%;margin-bottom:0;padding:7px 0;gap:6px;border:0}
+ .quick-head strong{font-size:17px}
+ .quick-head .textbtn{font-size:13px;gap:5px;flex-shrink:0}
+ .quick-spread{width:min(610px,100%);display:flex;flex-direction:column;border:0;border-radius:0}
+ .quick-cover{min-height:0;height:clamp(90px,18svh,200px)}
+ .quick-cover .art{background-size:100% 305%}
+ .quick-cover .art.newart{width:100%;left:0;background-size:304% 304%}
+ .quick-caption{left:5%;bottom:12px}
+ .quick-caption h1{display:none}
+ .quick-caption span{font-size:10px}
+ .quick-content{padding:19px 5% 23px}
+ .quick-game h2{margin:8px 0 9px}
+ .quick-story,.quick-end p{font-size:16px;line-height:1.43}
+ .quick-clue,.quick-option{padding:11px 12px;gap:10px;font-size:15px}
+ .quick-clue.opened .quick-seal{display:none}
+ .quick-clue .portrait,.quick-seal{width:36px;height:36px}
+ .quick-clue.sealed{min-height:63px}
+ .quick-clue p{line-height:1.4;margin-top:3px;font-size:14px}
+ .quick-prompt{font-size:10px;margin:17px 0 8px}
+ .quick-choices{margin-top:16px}
+ .quick-choices h3{font-size:17px}
+ .game-modes{width:100%;margin-bottom:14px}
+ .game-modes button{flex:1;padding:6px;font-size:14px;min-height:42px}
+ .home .title{padding-top:38px;padding-bottom:34px}
+}
+@media(max-width:380px){
+ .quick-head .textbtn{font-size:12px}
+ .quick-head strong{font-size:15px}
+ .game-modes button{font-size:13px}
+ .quick-links .textbtn{font-size:13px}
+}
+@media(max-height:700px) and (max-width:850px){
+ .quick-cover{height:80px}
+ .quick-content{padding-top:13px}
+}
+
+.quick-confirm{display:flex;align-items:center;gap:7px;background:#111b13e8;border:1px solid #acbf9177;border-radius:4px;padding:8px 11px;margin-top:16px;width:fit-content}
+.quick-confirm span{font-size:14px;letter-spacing:0;text-transform:none;color:#dfebcd;font-weight:500;line-height:1.35}
+.quick-confirm svg{color:#c3d6a8}
+@media(max-width:850px){
+ .quick-caption:has(.quick-confirm)>span{display:none}
+ .quick-confirm{padding:6px 9px;margin:0}
+ .quick-confirm span{font-size:13px}
+}

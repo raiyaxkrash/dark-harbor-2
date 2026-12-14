@@ -49,10 +49,10 @@ function toolsBar(){return '<div class="tools">'+btn('help',icon('help')+'<span>
 function difficulty(i){return '<span class="difficulty d'+i+'"><i></i><i></i><i></i>'+(i===3?'<i></i>':'')+'</span>'}
 function showMenu(){
  cancelAnimationFrame(rainId); closeModal(); current=-1; c=null;s=null;mode='menu';document.title=firstEdition?'Тёмная гавань — детективная игра':'Тёмная гавань II — детективная игра';
- let states=cases.map((_,i)=>loadCase(i));
- app.innerHTML='<main class="home"><div class="sky"></div><canvas id="rain" aria-hidden="true"></canvas><div class="wrap"><header>'+brand+toolsBar()+'</header><section class="title"><div class="eyebrow"><i></i>Тёмная гавань '+(firstEdition?'I':'II')+'　 /　'+cases.length+' дел</div><h1>ТЁМНАЯ<br>ГАВАНЬ</h1><div class="location">'+icon('pin',18)+'Северинск, 1996 год</div></section><section class="library"><div class="shelf"><h2>Выберите дело</h2><i></i><span>Раскрыто <b>'+states.filter(t=>t.solved).length+' из '+cases.length+'</b></span>'+galleryButtons()+'</div><div class="cards">'+cases.slice(volume*3,volume*3+3).map((v,n)=>{const i=volume*3+n;
+ let states=cases.map((_,i)=>quickMenu?quickLoad(i):loadCase(i));
+ app.innerHTML='<main class="home"><div class="sky"></div><canvas id="rain" aria-hidden="true"></canvas><div class="wrap"><header>'+brand+toolsBar()+'</header><section class="title"><div class="eyebrow"><i></i>Тёмная гавань '+(firstEdition?'I':'II')+'　 /　'+cases.length+' дел</div><h1>ТЁМНАЯ<br>ГАВАНЬ</h1><div class="location">'+icon('pin',18)+'Северинск, 1996 год</div></section><section class="library">'+gameModes()+'<div class="shelf"><h2>Выберите дело</h2><i></i><span>Раскрыто <b>'+states.filter(t=>t.solved).length+' из '+cases.length+'</b></span>'+galleryButtons()+'</div><div class="cards">'+cases.slice(volume*3,volume*3+3).map((v,n)=>{const i=volume*3+n;
  const st=states[i];
- return btn('open:'+i,cover(i)+'<span class="shade"></span><span class="tag">'+icon('folder',16)+' ДЕЛО № '+number(i)+'</span>'+(st.started?'<span class="status">'+(st.solved?'Раскрыто':'В работе')+'</span>':'')+'<span class="info"><strong>'+v.title+'</strong><span class="meta">'+difficulty(v.grade)+v.level+'<em></em>'+icon('time',15)+v.time+'</span></span><span class="go">'+icon(st.solved?'check':'arrow',21)+'</span>','card')
+ return btn((quickMenu?'short:':'open:')+i,cover(i)+'<span class="shade"></span><span class="tag">'+icon('folder',16)+' ДЕЛО № '+number(i)+'</span>'+(st.started?'<span class="status">'+(quickMenu&&st.step<3?'Продолжить':st.solved?'Раскрыто':'В работе')+'</span>':'')+'<span class="info"><strong>'+v.title+'</strong><span class="meta">'+(quickMenu?icon('search',15)+v.genre+'<em></em>'+(st.started&&st.step<3?'Сцена '+(st.step+1)+' из 3':'3 сцены'):difficulty(v.grade)+v.level+'<em></em>'+icon('time',15)+v.time)+'</span></span><span class="go">'+icon((quickMenu?st.step===3:st.solved)?'check':'arrow',21)+'</span>','card')
  }).join('')+'</div></section></div></main>'; rain()
 }
 function rain(){
@@ -158,7 +158,7 @@ document.addEventListener('click',async e=>{
  const target=e.target.closest('button[data-do]');if(!target||target.disabled||blockClick&&e.detail)return;
  const [a,b,d,f]=target.dataset.do.split(':'),i=Number(b);
  switch(a){
- case 'overview':overview();break;
+ case 'overview':if(quickMenu&&mode==='menu')quickOverview();else overview();break;
  case 'photo':target.setAttribute('aria-expanded',String(target.classList.toggle('enlarged')));break;
  case 'roll':case 'square':case 'option':case 'letter':case 'erase':changePuzzle(a,b,d);break;
  case 'prev':case 'next':volume=(volume+(a==='next'?1:cases.length/3-1))%(cases.length/3);showMenu();break;
@@ -169,7 +169,7 @@ document.addEventListener('click',async e=>{
  case 'side':sideTask();break;
  case 'trail':trail();break;
  case 'extra':trailResult(i);break;
- case 'help':help();break;
+ case 'help':if(quickMenu&&mode==='menu')quickInstructions();else help();break;
  case 'sound':sound();break;
  case 'full':try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{toast('Полноэкранный режим недоступен')}break;
  case 'open':selectCase(i);brief();break;

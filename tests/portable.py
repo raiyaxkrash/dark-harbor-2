@@ -11,7 +11,7 @@ with ZipFile(root/(name+'.zip')) as archive:
  assert archive.testzip() is None
  for entry in archive.namelist():
   assert archive.read(entry)==(root/entry.split('/',1)[1]).read_bytes(),entry
- for item in ['index.html','TEAM.cmd','mesh.js','survey.js','guide.js','routes.js','server.py','README.md','assets/tape0.mp3']:
+ for item in ['index.html','TEAM.cmd','mesh.js','survey.js','guide.js','quick.js','quick.css','episodes.js','routes.js','server.py','README.md','assets/tape0.mp3']:
   assert name+'/'+item in archive.namelist()
 errors=[]
 with sync_playwright() as pw:
