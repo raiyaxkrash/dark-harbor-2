@@ -201,7 +201,7 @@ function glide(angle,height){
  cancelAnimationFrame(flight);const begin=performance.now(),from=orbit,above=tilt;
  const diff=((angle-from)%360+540)%360-180;
  const step=t=>{if(mode!=='map')return;let p=Math.min(1,(t-begin)/290),k=1-(1-p)**3;
- orbit=from+k*diff;tilt=above+k*(height-above);resizeBoard();if(p<1)flight=requestAnimationFrame(step)};
+ orbit=from+k*diff;tilt=above+k*(height-above);plot(p<1);if(p<1)flight=requestAnimationFrame(step)};
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){orbit=angle;tilt=height;resizeBoard()}else flight=requestAnimationFrame(step)
 }
 

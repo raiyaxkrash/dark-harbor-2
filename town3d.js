@@ -13,6 +13,35 @@ function frame(){
  const level=cam.power<=1.72?0:m<6.45?1:m<18.5?2:3;
  return {viewport,w,h,ang,el,co,si,ce,se,m,xy,world,level}
 }
+// The 2D base moves as a single layer. Street labels and vehicles remain
+// at native resolution while the player pans or pinches.
+function planBase(f,dpr){
+ const {w,h,m,viewport}=f,night=darkness();
+ let base=viewport.querySelector('.plan-base');
+ if(!base){
+  base=document.createElement('canvas');base.className='plan-base';
+  base.style.cssText='position:absolute;top:0;left:0;pointer-events:none;transform-origin:0 0';
+  viewport.prepend(base)
+ }
+ const b=base.cache;
+ if(b&&b.w===w&&b.h===h&&b.dpr===dpr&&b.night===night&&(b.m>3)===(m>3)){
+  const scale=m/b.m,x=w/2-b.width*scale/2+(b.x-cam.x)*m,y=h/2-b.height*scale/2+(b.z-cam.z)*m;
+  if((scale===1||(f.inMotion&&scale>.8&&scale<1.24))&&x<=0&&y<=0&&x+b.width*scale>=w&&y+b.height*scale>=h){
+   base.style.transform='translate3d('+x+'px,'+y+'px,0) scale('+scale+')';return
+  }
+ }
+ const padX=Math.min(192,Math.ceil(w*.3)),padY=Math.min(152,Math.ceil(h*.22));
+ const width=w+2*padX,height=h+2*padY;
+ if(base.width!==Math.round(width*dpr)||base.height!==Math.round(height*dpr)){
+  base.width=Math.round(width*dpr);base.height=Math.round(height*dpr)
+ }
+ base.style.width=width+'px';base.style.height=height+'px';
+ base.style.transform='translate3d('+(-padX)+'px,'+(-padY)+'px,0)';
+ const bg=base.getContext('2d');bg.setTransform(dpr,0,0,dpr,0,0);
+ const xy=(x,z)=>[width/2+(x-cam.x)*m,height/2+(z-cam.z)*m];
+ paintPlan(bg,{w:width,h:height,m,xy});
+ base.cache={w,h,width,height,dpr,night,x:cam.x,z:cam.z,m}
+}
 function paintPlan(g,f){
  const {w,h,m,xy}=f,cv=paintLand(),[x,z]=xy(mapBox.x,mapBox.z);
  g.fillStyle='#132e36';g.fillRect(0,0,w,h);g.drawImage(cv,x,z,mapBox.w*m,mapBox.h*m);
@@ -49,7 +78,9 @@ function advanceTraffic(now){
  const dt=now-trafficLast;
  if(dt<(trafficView.clientWidth<600?1000/24:1000/30)-1)return;
  trafficLast=now;trafficSeconds+=Math.min(dt,250)/1000;
- trafficDraw(trafficSeconds)
+ // A camera frame already includes live traffic. Avoid a second full-screen
+ // composite in the same display interval, without stopping the clock.
+ if(now-lastGesture>32)trafficDraw(trafficSeconds)
 }
 document.addEventListener('visibilitychange',scheduleTraffic);
 document.getElementById('dialog').addEventListener('close',scheduleTraffic);
@@ -77,10 +108,13 @@ function planTraffic(f,dpr){
  }
  return t=>{g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);roadTraffic(t,draw)}
 }
-let finishView;
+let finishView,lastGesture=-Infinity;
+const labelWidths=new Map();
+document.fonts.ready.then(()=>{labelWidths.clear()});
 function plot(inMotion=false){
  const f=frame();if(!f||!f.w||!f.h)return;
  f.inMotion=inMotion;
+ if(inMotion)lastGesture=performance.now();
  clearTimeout(finishView);
  if(inMotion)finishView=setTimeout(()=>{if(f.viewport.isConnected&&mode==='map')plot()},125);
  let {viewport,w,h,m,xy,level}=f,layer=viewport.querySelector('.plan'),dpr=Math.min(devicePixelRatio,2);
@@ -89,17 +123,7 @@ function plot(inMotion=false){
  if(layer.width!==Math.round(w*dpr)||layer.height!==Math.round(h*dpr)){layer.width=Math.round(w*dpr);layer.height=Math.round(h*dpr)}
  let g=layer.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
  if(flat){
-  let base=viewport.querySelector('.plan-base');
-  if(!base){
-   base=document.createElement('canvas');base.className='plan-base';
-   base.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
-   viewport.prepend(base)
-  }
-  if(base.width!==layer.width||base.height!==layer.height){base.width=layer.width;base.height=layer.height}
-  const key=[w,h,dpr,m,cam.x,cam.z,darkness()].join('/');
-  if(base.viewKey!==key){
-   const bg=base.getContext('2d');bg.setTransform(dpr,0,0,dpr,0,0);paintPlan(bg,f);base.viewKey=key
-  }
+  planBase(f,dpr);
   const p=terrain[hover>=0?hover:aim];
   if(p){
    const [x,y]=xy(p.x,p.z);g.save();g.translate(x,y);g.rotate(p.a);g.fillStyle='#eaa44fcc';
@@ -109,26 +133,42 @@ function plot(inMotion=false){
  }else trafficDraw=relief.animate;
  trafficView=viewport;scheduleTraffic();
  layer.hits=[];let occupied=[],bounds=viewport.getBoundingClientRect();
- const stage=viewport.querySelector('.map-stage');if(stage)stage.textContent=mapStops[level];
- const current=viewport.querySelector('.focus-address');if(current){current.hidden=aim<0||level!==3;if(!current.hidden){current.dataset.do='city:'+aim;current.textContent='Войти · '+city[aim].name}}
+ const stage=viewport.querySelector('.map-stage');if(stage&&stage.textContent!==mapStops[level])stage.textContent=mapStops[level];
+ const current=viewport.querySelector('.focus-address');if(current){
+  const hide=aim<0||level!==3;if(current.hidden!==hide)current.hidden=hide;
+  if(!hide&&current.dataset.do!=='city:'+aim){current.dataset.do='city:'+aim;current.textContent='Войти · '+city[aim].name}
+ }
  for(let el of viewport.querySelectorAll('.atlas-group,.watch,.zooms,.view-controls,.mobile-list,.map-stage,.focus-address')){
  let r=el.getBoundingClientRect();if(r.width)occupied.push([r.left-bounds.left,r.top-bounds.top,r.width,r.height])
  }
  const fits=(x,y,W,H,p=3)=>x>3&&y>3&&x+W<w-3&&y+H<h-3&&!occupied.some(([a,b,c,d])=>a+c+p>x&&x+W+p>a&&b+d+p>y&&y+H+p>b);
  function label(text,x,y,font,color,bg,key,flex=false,bold=500){
-  g.font=bold+' '+font+'px Golos,Arial';let width=g.measureText(text).width+(key?.startsWith('d')?17:12),height=font+(key?.startsWith('d')?12:8);
+  const style=bold+' '+font+'px Golos,Arial',id=style+' '+text;
+  let length=labelWidths.get(id);
+  if(length===undefined){
+   g.font=style;length=g.measureText(text).width;
+   if(labelWidths.size>=3000)labelWidths.clear();labelWidths.set(id,length)
+  }
+  const width=length+(key?.startsWith('d')?17:12),height=font+(key?.startsWith('d')?12:8);
   let u=x-width/2,v=y-height/2;
   for(let [dx,dy] of flex?[[0,0],[0,-height-4],[0,height+4],[width*.31,4],[-width*.31,4],[0,height*2+8],[0,-height*2-8]]:[[0,0]]){
    let a=legal(u+dx,4,w-width-4),b=v+dy;if(!fits(a,b,width,height))continue;
    if(!flex&&Math.abs(a-u)>3)continue;
    if(flex&&Math.abs(dy)>18){g.beginPath();g.moveTo(x,y);g.lineTo(a+width/2,b+height/2);g.strokeStyle='#e7c787cc';g.lineWidth=1;g.stroke()}
    g.fillStyle=bg;g.strokeStyle='#dfbb798c';g.lineWidth=.82;g.beginPath();g.roundRect(a,b,width,height,3);g.fill();g.stroke();
-   g.textAlign='center';g.textBaseline='middle';g.fillStyle=color;g.fillText(text,a+width/2,b+height/2+.5);occupied.push([a,b,width,height]);if(key)layer.hits.push([a,b,width,height,key]);return true
+   g.font=style;g.textAlign='center';g.textBaseline='middle';g.fillStyle=color;g.fillText(text,a+width/2,b+height/2+.5);occupied.push([a,b,width,height]);if(key)layer.hits.push([a,b,width,height,key]);return true
   }
   return false
  }
  const pin=(p,v=p.top)=>xy(p.x,p.z,flat?0:p.ground+v);
- const visible=terrain.filter(p=>{let [x,y]=pin(p);return x>-m*6&&x<w+m*6&&y>-m*9&&y<h+m*9});
+ const visible=[];
+ if(labelsOn&&(level||w>=560))for(const p of terrain){
+  if(!level&&(city[p.id].index>=25||![19,40,16,14,47,42,22,12].includes(p.type.i)))continue;
+  const dx=p.x-cam.x,dz=p.z-cam.z;
+  if(Math.abs(dx*f.co-dz*f.si)>w/(2*m)+6)continue;
+  if(Math.abs((dx*f.si+dz*f.co)*f.se-(flat?0:p.ground+p.top)*f.ce)>h/(2*m)+9)continue;
+  visible.push(p)
+ }
  if(labelsOn&&aim>=0){
  let p=terrain[aim],[x,y]=pin(p);if(x>=0&&x<w&&y>=0&&y<h)label('◆ '+city[p.id].name+(level===3?' · № '+(city[p.id].index+1):''),x,y-(level===3?19:13),12,'#201711','#f1c07e','h'+p.id,true,700)
  }
@@ -149,7 +189,7 @@ function plot(inMotion=false){
  }
  for(let i=0;i<16;i++){let {x,z}=districtCentre(i),[u,v]=xy(x,z,altitude(x,z)+3);
  label(w<560?['Вокзал','Театр','Северный','Заводской','Канал','Гавань','Мельницы','Коса','Слобода','Литейный','Мыс','Заозерье','Нагорный','Рынок','Остров','Южный мол'][i]:districts[i],u,v,w<560?9:legal(m*8.6,11,14),'#ffe3ae','#171714ec','d'+i,true,650)}
- if(w>=560)for(let p of visible)if([19,40,16,14,47,42,22,12].includes(p.type.i)&&city[p.id].index<25){
+ if(w>=560)for(let p of visible){
  let [x,y]=pin(p);label(({19:'Вокзал',40:'Маяк',16:'Театр',14:'Больница',47:'Часы',42:'Собор',22:'Комбинат',12:'Отель'})[p.type.i],x,y-12,10,'#ffe2a4','#463125cf','h'+p.id,false,500)}
  }else{
  let wards=districts.map((_,i)=>({i,...districtCentre(i)})).sort((a,b)=>Math.hypot(a.x-cam.x,a.z-cam.z)-Math.hypot(b.x-cam.x,b.z-cam.z));
@@ -157,7 +197,7 @@ function plot(inMotion=false){
  for(let {i,x,z} of wards){let [u,v]=xy(x,z,altitude(x,z)+3);if(u>0&&u<w)label(districts[i],u,v,14,'#ffd9a1','#17140fec','d'+i,true,650)}
  }
  let active=new Set(),focus=hover>=0?hover:aim;
- visible.sort((p,q)=>(p.id===focus?-1:q.id===focus?1:Math.hypot(p.x-cam.x,p.z-cam.z)-Math.hypot(q.x-cam.x,q.z-cam.z)));
+ visible.sort((p,q)=>(p.id===focus?-1:q.id===focus?1:(p.x-cam.x)**2+(p.z-cam.z)**2-(q.x-cam.x)**2-(q.z-cam.z)**2));
  for(let p of visible){
  let d=city[p.id].district;if(active.has(d))continue;
  let [u,v]=pin(p,-.4);if(label(namesOfStreets[d].toUpperCase(),u,v+Math.min(3*m,66),level===1?10:12,'#ffe9bd','#4b3b29dc',null,false,600))active.add(d)
@@ -170,8 +210,8 @@ function plot(inMotion=false){
  label(String(o.index+1),x,y,m>10?13:11,on?'#18120c':'#f3dbb3',on?'#ffc77a':'#171611d9','h'+p.id)
  }
  }
- let tip=viewport.querySelector('.geoTip');if(hover>=0){let o=city[hover];tip.textContent=o.name+' · '+o.address;tip.hidden=false}else tip.hidden=true;
- const modeButton=viewport.querySelector('[data-do="plane"]');if(modeButton)modeButton.textContent=flat?'3D':'2D'
+ let tip=viewport.querySelector('.geoTip');if(hover>=0){let o=city[hover];tip.textContent=o.name+' · '+o.address;tip.hidden=false}else if(!tip.hidden)tip.hidden=true;
+ const modeButton=viewport.querySelector('[data-do="plane"]');if(modeButton&&modeButton.textContent!==(flat?'3D':'2D'))modeButton.textContent=flat?'3D':'2D'
 }
 function fly(x,z,power,angle=orbit,pitch=tilt){
  cancelAnimationFrame(panRAF);cancelAnimationFrame(flight);const start={...cam},ts=performance.now(),goal=legal(power,1,86),rot=orbit,from=tilt,delta=((angle-rot)%360+540)%360-180;

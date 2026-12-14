@@ -36,9 +36,10 @@ function streetDetail(T,scene,materials){
   for(let p of terrain){
    if(Math.abs(p.x-x)>82||Math.abs(p.z-z)>82)continue;
    const {w,l,h,a,ground:y,type,id}=p,{feature:k,n}=type,C=Math.cos(a),S=Math.sin(a),b=l/2;
+   const block=Math.floor(x/36)+'/'+Math.floor(z/36);
    const X=(u,v)=>p.x+u*C-v*S,Z=(u,v)=>p.z+u*S+v*C;
    function part(u,t,v,W,H,D,col,shape=cube,material=mat,ang=0){
-    const key=shape.id+':'+material.id;if(!batches.has(key))batches.set(key,{shape,material,items:[]});
+    const key=shape.id+':'+material.id+':'+block;if(!batches.has(key))batches.set(key,{shape,material,items:[]});
     tmp.position.set(X(u,v),y+t,Z(u,v));tmp.rotation.set(0,-a-ang,0);tmp.scale.set(W,H,D);tmp.updateMatrix();
     batches.get(key).items.push([tmp.matrix.clone(),col])
    }

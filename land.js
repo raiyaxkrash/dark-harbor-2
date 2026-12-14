@@ -1,6 +1,15 @@
 'use strict';
 const mapBox={x:-120,z:-120,w:880,h:736},centreX=317,centreZ=245;
 function seeded(seed){return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)}
+// Skip ahead in the same 32-bit generator when painting the layers out of order.
+function noiseStream(seed,steps){
+ let a=1664525,b=1013904223;
+ while(steps>0){
+  if(steps&1)seed=(Math.imul(seed,a)+b)>>>0;
+  b=Math.imul(b,a+1)>>>0;a=Math.imul(a,a)>>>0;steps>>>=1
+ }
+ return seeded(seed)
+}
 function altitude(x,z){
  const rise=(a,b,w,d)=>Math.exp(-(((x-a)/w)**2+((z-b)/d)**2));
  return 14*rise(94,59,82,57)+7*rise(59,139,57,50)+9*rise(553,68,48,69)+5*rise(558,237,42,45)+12*rise(48,-6,125,44)+7*rise(391,-4,40,52)+2*rise(202,167,59,62)+1.2*rise(137,278,41,79)
@@ -53,21 +62,18 @@ function paintLand(box=mapBox,scale=0){
  function ball(x,z,r,c){g.fillStyle=c;g.beginPath();g.arc(x,z,r,0,2*pi);g.fill()}
  function glow(x,z,r,col){const grad=g.createRadialGradient(x,z,0,x,z,r);grad.addColorStop(0,col);grad.addColorStop(1,'#00000000');ball(x,z,r,grad)}
  const inFrame=(x,z)=>!scale||x>box.x-15&&x<box.x+box.w+15&&z>box.z-15&&z<box.z+box.h+15;
- const sea=g.createLinearGradient(0,-100,390,540);sea.addColorStop(0,'#2d4d55');sea.addColorStop(.58,'#204149');sea.addColorStop(1,'#102b35');g.fillStyle=sea;g.fillRect(-120,-120,880,736);
- const mainland=new Path2D();for(let a of [...survey.land,survey.lake])mainland.addPath(poly(a));
- for(const [w,col] of [[15,'#527c731b'],[7,'#71948328'],[3.7,'#87a19133'],[1.4,'#b8b8a074']])line(mainland,col,w);
- for(let i=0;i<64000;i++){let x=rand()*860-110,z=rand()*700-98;let w=.15+rand()**3*3,h=.075+rand()*.16;if(!inFrame(x,z))continue;g.fillStyle=['#7b9c9b3b','#010f181a','#eecc9228','#6c939a26'][i%4];g.fillRect(x,z,w,h)}
- for(let [x,z,a,l] of piers){
- for(let i=0;i<130;i++){g.fillStyle=['#ffc4787a','#f7a0484f','#c6bd994f'][i%3];g.fillRect(x+l*Math.cos(a)+(rand()-.5)*3,z+l*Math.sin(a)+rand()**2*14,rand()*1.5,.22)}
- }
- g.save();g.clip(mainland,'evenodd');g.fillStyle='#484f3a';g.fillRect(-130,-120,890,736);
+ const mainland=new Path2D();for(const a of [...survey.land,survey.lake])mainland.addPath(poly(a));
+ // Paint the land without a complex clip on every tree and grain. The sea
+ // and lake are cut out once below. Keep the two noise streams deterministic.
+ const grain=noiseStream(88573,64000*4+piers.length*130*3),ripples=noiseStream(88573,64000*4);
+ g.fillStyle='#484f3a';g.fillRect(-130,-120,890,736);
  const zoneCols=['#776b57','#796851','#5a6046','#6c5a48','#71634e','#70604b','#6d6649','#62604c','#706046','#665547','#67624c','#525d43','#5b6041','#826f50','#686144','#6c5d49'];
  for(let [j,a] of survey.areas.entries()){let p=poly(a);fill(p,zoneCols[j]);line(p,'#aa996530',.5)}
  for(let [x,z,r] of [[93,54,102],[47,118,60],[546,59,77],[563,237,44],[382,29,53]]){
  for(let j=1;j<=9;j++){let l=new Path2D();for(let i=0;i<=100;i++){let t=i*pi/50,rr=(j/9)*r*(.94+.08*Math.sin(4*t)+.06*Math.sin(t*7));l.lineTo(x+Math.cos(t)*rr,z+Math.sin(t)*rr*.74)}line(l,'#ceb68736',.27)}
  }
  for(let [x,z,t] of survey.trees){if(!inFrame(x,z))continue;ball(x,z,t*2.7,'#263d2e4b');ball(x+t*.6,z-.65*t,t*1.35,'#0e201f70')}
- for(let j=0;j<32000;j++){let x=rand()*860-110,z=rand()*680-80,w=rand()+.17;if(!inFrame(x,z))continue;g.fillStyle=j%2?'#e1c48712':'#15191415';g.fillRect(x,z,w,.23)}
+ for(let j=0;j<32000;j++){let x=grain()*860-110,z=grain()*680-80,w=grain()+.17;if(!inFrame(x,z))continue;g.fillStyle=j%2?'#e1c48712':'#15191415';g.fillRect(x,z,w,.23)}
  line(mainland,'#bcac81',1.45);line(mainland,'#463e32',.6);
  const street=survey.roads.filter(([,k])=>k!==3).map(([v,k])=>[poly(v,false),k]);
  for(let [p,k] of street)line(p,'#403e33',k===1?6:3.64);
@@ -94,6 +100,16 @@ function paintLand(box=mapBox,scale=0){
  g.beginPath();for(let j=0;j<4;j++){let [x,z]=pts[j],[b,d]=pts[(j+1)%4],X=.56*h,Z=-.45*h;g.moveTo(x,z);g.lineTo(b,d);g.lineTo(b+X,d+Z);g.lineTo(x+X,z+Z);g.closePath()}g.fill();
  glow(x,z,Math.max(w,l),'#0c0d0e75')
  }
+ g.save();
+ const water=new Path2D(mainland);water.rect(-130,-130,900,760);
+ g.globalCompositeOperation='destination-out';g.fillStyle='#000';g.fill(water,'evenodd');
+ g.globalCompositeOperation='destination-over';
+ for(let [x,z,a,l] of piers){
+ for(let i=0;i<130;i++){g.fillStyle=['#ffc4787a','#f7a0484f','#c6bd994f'][i%3];g.fillRect(x+l*Math.cos(a)+(ripples()-.5)*3,z+l*Math.sin(a)+ripples()**2*14,ripples()*1.5,.22)}
+ }
+ for(let i=0;i<64000;i++){let x=rand()*860-110,z=rand()*700-98;let w=.15+rand()**3*3,h=.075+rand()*.16;if(!inFrame(x,z))continue;g.fillStyle=['#7b9c9b3b','#010f181a','#eecc9228','#6c939a26'][i%4];g.fillRect(x,z,w,h)}
+ for(const [w,col] of [[1.4,'#b8b8a074'],[3.7,'#87a19133'],[7,'#71948328'],[15,'#527c731b']])line(mainland,col,w);
+ const sea=g.createLinearGradient(0,-100,390,540);sea.addColorStop(0,'#2d4d55');sea.addColorStop(.58,'#204149');sea.addColorStop(1,'#102b35');g.fillStyle=sea;g.fillRect(-120,-120,880,736);
  g.restore();
  for(let [a,rail] of survey.bridges){let p=poly(a,false);line(p,'#172d33',rail?4:6.3);line(p,'#b3a184',rail?3.4:5.7);line(p,'#49463d',rail?2.85:4.45);line(p,rail?'#c5bda2':'#d0bb92',rail?1.7:.13,rail?[]:[1,1]);if(rail)line(p,'#4d4136',1.2)}
  for(let [x,z,a,l] of piers){g.save();g.translate(x,z);g.rotate(a);g.fillStyle='#807054';g.fillRect(0,-1.45,l,2.9);g.fillStyle='#292c2a';for(let j=0;j<l;j+=.55)g.fillRect(j,-1.5,.11,3);g.restore()}
